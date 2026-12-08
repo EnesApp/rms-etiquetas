@@ -398,7 +398,7 @@
 /* CONTROLE DE VERSÃO */
 /* ===================================== */
 /* ===================================== */
-const APP_VERSAO = "v4"; 
+const APP_VERSAO = "v3"; 
 
     // Configuração fixa do projeto EnesApp no Supabase
     const SUPABASE_PADRAO = {
@@ -460,7 +460,7 @@ const APP_VERSAO = "v4";
 const BEBEDOURO_INICIAL = [
   {
     id: 1,
-    nome: "Emerson Basilio",
+    responsavel: "Emerson Basilio",
     setor: "Gerência",
     tipoControle: "LIMPEZA 3 MESES",
     data: hojeISO(),
@@ -1597,7 +1597,7 @@ function adicionarLinhaBebedouro() {
     const novaLinha = {
       id: proximoId,
       setor: "Gerência",
-      nome: "Emerson Basilio",
+      responsavel: "Emerson Basilio",
       tipoControle: "LIMPEZA 3 MESES",
       data: hoje,
       proximaData:
@@ -2220,7 +2220,7 @@ function excluirLinhaBebedouro(index) {
 
           <th>ID</th>
           <th>Setor</th>
-          <th>Nome</th>
+          <th>Responsável</th>
           <th>Tipo de Controle</th>
           <th>Data</th>
           <th>Próxima Data</th>
@@ -2281,16 +2281,23 @@ function excluirLinhaBebedouro(index) {
 </td>
               <td>
 
-                <input
-                  value={row.nome}
-                  onChange={(e)=>
-                    atualizarCampoBebedouro(
-                      index,
-                      "nome",
-                      e.target.value
-                    )
-                  }
-                />
+      <select
+  value={row.responsavel}
+  onChange={(e)=>
+    atualizarCampoBebedouro(
+      index,
+      "responsavel",
+      e.target.value
+    )
+  }
+>
+
+  <option value="Emerson Basilio">
+    Emerson Basilio
+  </option>
+
+
+</select>
 
               </td>
 
