@@ -457,6 +457,19 @@ const APP_VERSAO = "v2";
       { id: 6, patrimonio: "Não Relacionado", patrimonio2: "", qtd: 10, descricao: "MOUSER", data: "2026-11-23", setor: "ENESA", obra: "129", status: "SEPARAÇÃO NA BAIA", rms: "120012", idProduto: "11795" }
     ];
 
+const BEBEDOURO_INICIAL = [
+  {
+    id: 1,
+    nome: "Emerson Basilio",
+    tipoControle: "LIMPEZA 3 MESES",
+    data: hojeISO(),
+    proximaData: calcularProximaDataBebedouro(
+      hojeISO(),
+      "LIMPEZA 3 MESES"
+    )
+  }
+];
+
     function normalizarStatusInv(valor) {
       const txt = String(valor || "").trim().toLowerCase();
       if (txt.includes("inoperante")) return "Inoperante";
@@ -527,7 +540,39 @@ const APP_VERSAO = "v2";
       const dd = String(d.getDate()).padStart(2, "0");
       return `${d.getFullYear()}-${mm}-${dd}`;
     }
+function calcularProximaDataBebedouro(data, tipoControle) {
+  if (!data) return "";
 
+  const dt = new Date(data + "T00:00:00");
+
+  if (tipoControle === "LIMPEZA 3 MESES") {
+    dt.setMonth(dt.getMonth() + 3);
+  }
+
+  if (tipoControle === "TROCA DE FILTRO 6 MESES") {
+    dt.setMonth(dt.getMonth() + 6);
+  }
+
+  return dt.toISOString().split("T")[0];
+}
+
+function obterStatusBebedouro(data) {
+  if (!data) return "EM DIA";
+
+  const hoje = new Date();
+  const vencimento = new Date(data);
+
+  const diferenca =
+    Math.ceil(
+      (vencimento - hoje) /
+      (1000 * 60 * 60 * 24)
+    );
+
+  if (diferenca < 0) return "VENCIDO";
+  if (diferenca <= 15) return "PRÓXIMO";
+
+  return "EM DIA";
+}
     function temPatrimonioValido(pat) {
       const txt = String(pat || "").trim();
       if (!txt) return false;
@@ -684,6 +729,13 @@ const APP_VERSAO = "v2";
         }))
       );
       const [itensRms, setItensRms] = useState(() => carregarListaSegura("rms_obras_itens_v1", RMS_INICIAL));
+const [controleBebedouro, setControleBebedouro] = useState(() =>
+  carregarListaSegura(
+    "controle_bebedouro_v1",
+    BEBEDOURO_INICIAL
+  )
+);
+
 
       const [pesquisaInv, setPesquisaInv] = useState("");
       const [pesquisaRms, setPesquisaRms] = useState("");
@@ -729,6 +781,15 @@ const APP_VERSAO = "v2";
           localStorage.setItem("rms_obras_itens_v1", JSON.stringify(itensRms));
         } catch (e) {}
       }, [itensRms]);
+
+useEffect(() => {
+  try {
+    localStorage.setItem(
+      "controle_bebedouro_v1",
+      JSON.stringify(controleBebedouro)
+    );
+  } catch (e) {}
+}, [controleBebedouro]);
 
       async function lerApenasDoSupabase(client) {
    const [resInv, resRms] = await Promise.all([
@@ -1492,6 +1553,72 @@ const APP_VERSAO = "v2";
         }, 10);
       }
 
+function atualizarCampoBebedouro(
+  index,
+  campo,
+  valor
+) {
+
+  setControleBebedouro((prev) => {
+
+    const copia = [...prev];
+
+    copia[index] = {
+      ...copia[index],
+      [campo]: valor
+    };
+
+    copia[index].proximaData =
+      calcularProximaDataBebedouro(
+        copia[index].data,
+        copia[index].tipoControle
+      );
+
+    return copia;
+
+  });
+
+}
+
+function adicionarLinhaBebedouro() {
+
+  setControleBebedouro((prev) => {
+
+    const proximoId =
+      prev.reduce(
+        (max, r) =>
+          Math.max(max, Number(r.id) || 0),
+        0
+      ) + 1;
+
+    const hoje = hojeISO();
+
+    const novaLinha = {
+      id: proximoId,
+      nome: "Emerson Basilio",
+      tipoControle: "LIMPEZA 3 MESES",
+      data: hoje,
+      proximaData:
+        calcularProximaDataBebedouro(
+          hoje,
+          "LIMPEZA 3 MESES"
+        )
+    };
+
+    return [novaLinha, ...prev];
+
+  });
+
+}
+
+function excluirLinhaBebedouro(index) {
+
+  setControleBebedouro((prev) =>
+    prev.filter((_, i) => i !== index)
+  );
+
+}
+
      async function imprimirEtiqueta() {
   if (!itemEtiqueta) {
     alert(`O EQP ${eqpSelecionado} não foi encontrado.`);
@@ -1533,7 +1660,24 @@ const APP_VERSAO = "v2";
             >
               RMS_OBRAS
             </button>
-            <button
+           
+<button
+  className={
+    aba === "CONTROLE_BEBEDOURO"
+      ? "active"
+      : ""
+  }
+  onClick={() => {
+    setCameraAtiva(false);
+    setAviso("");
+    setStatusLeitura("");
+    setAba("CONTROLE_BEBEDOURO");
+  }}
+>
+  Controle Bebedouro
+</button>
+
+ <button
               className={aba === "Etiqueta" ? "active" : ""}
               onClick={() => {
                 setCameraAtiva(false);
@@ -1542,6 +1686,7 @@ const APP_VERSAO = "v2";
             >
               Etiqueta
             </button>
+
             <button
               className={aba === "Config" ? "active" : ""}
               onClick={() => {
@@ -2039,7 +2184,175 @@ const APP_VERSAO = "v2";
                 </div>
               </div>
             )}
+{aba === "CONTROLE_BEBEDOURO" && (
 
+<div className="card">
+
+  <div className="banner">
+    CONTROLE DE BEBEDOURO
+  </div>
+
+  <div
+    style={{
+      marginTop: 10,
+      display: "flex",
+      gap: 8,
+      flexWrap: "wrap"
+    }}
+  >
+    <button
+      className="btn-add"
+      onClick={adicionarLinhaBebedouro}
+    >
+      + Nova Linha
+    </button>
+  </div>
+
+  <div className="table-wrap">
+
+    <table>
+
+      <thead>
+
+        <tr>
+
+          <th>ID</th>
+          <th>Nome</th>
+          <th>Tipo de Controle</th>
+          <th>Data</th>
+          <th>Próxima Data</th>
+          <th>Status</th>
+          <th>Ação</th>
+
+        </tr>
+
+      </thead>
+
+      <tbody>
+
+        {controleBebedouro.map((row,index)=>{
+
+          const status =
+            obterStatusBebedouro(
+              row.proximaData
+            );
+
+          return (
+
+            <tr key={row.id}>
+
+              <td>
+                {row.id}
+              </td>
+
+              <td>
+
+                <input
+                  value={row.nome}
+                  onChange={(e)=>
+                    atualizarCampoBebedouro(
+                      index,
+                      "nome",
+                      e.target.value
+                    )
+                  }
+                />
+
+              </td>
+
+              <td>
+
+                <select
+                  value={row.tipoControle}
+                  onChange={(e)=>
+                    atualizarCampoBebedouro(
+                      index,
+                      "tipoControle",
+                      e.target.value
+                    )
+                  }
+                >
+
+                  <option value="LIMPEZA 3 MESES">
+                    LIMPEZA 3 MESES
+                  </option>
+
+                  <option value="TROCA DE FILTRO 6 MESES">
+                    TROCA DE FILTRO 6 MESES
+                  </option>
+
+                </select>
+
+              </td>
+
+              <td>
+
+                <input
+                  type="date"
+                  value={row.data}
+                  onChange={(e)=>
+                    atualizarCampoBebedouro(
+                      index,
+                      "data",
+                      e.target.value
+                    )
+                  }
+                />
+
+              </td>
+
+              <td>
+
+                <input
+                  type="date"
+                  value={row.proximaData}
+                  readOnly
+                  className="hl-yellow"
+                />
+
+              </td>
+
+              <td>
+
+                {status === "EM DIA" &&
+                  "✅ EM DIA"}
+
+                {status === "PRÓXIMO" &&
+                  "⚠ PRÓXIMO"}
+
+                {status === "VENCIDO" &&
+                  "🔴 VENCIDO"}
+
+              </td>
+
+              <td>
+
+                <button
+                  className="btn-reset"
+                  onClick={() =>
+                    excluirLinhaBebedouro(index)
+                  }
+                >
+                  Excluir
+                </button>
+
+              </td>
+
+            </tr>
+
+          );
+
+        })}
+
+      </tbody>
+
+    </table>
+
+  </div>
+
+</div>
+
+)}
             {aba === "Etiqueta" && (
               <div className="card">
                 <div className="controls-row no-print">
