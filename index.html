@@ -461,6 +461,7 @@ const BEBEDOURO_INICIAL = [
   {
     id: 1,
     nome: "Emerson Basilio",
+    setor: "Gerência",
     tipoControle: "LIMPEZA 3 MESES",
     data: hojeISO(),
     proximaData: calcularProximaDataBebedouro(
@@ -1595,6 +1596,7 @@ function adicionarLinhaBebedouro() {
 
     const novaLinha = {
       id: proximoId,
+      setor: "Gerência",
       nome: "Emerson Basilio",
       tipoControle: "LIMPEZA 3 MESES",
       data: hoje,
@@ -2217,6 +2219,7 @@ function excluirLinhaBebedouro(index) {
         <tr>
 
           <th>ID</th>
+          <th>Setor</th>
           <th>Nome</th>
           <th>Tipo de Controle</th>
           <th>Data</th>
@@ -2244,7 +2247,38 @@ function excluirLinhaBebedouro(index) {
               <td>
                 {row.id}
               </td>
+               <td>
 
+<select
+  value={row.setor}
+  onChange={(e)=>
+    atualizarCampoBebedouro(
+      index,
+      "setor",
+      e.target.value
+    )
+  }
+>
+
+  <option value="Gerência">
+    Gerência
+  </option>
+
+  <option value="Comercial">
+    Comercial
+  </option>
+
+  <option value="Cozinha">
+    Cozinha
+  </option>
+
+  <option value="Mecânica">
+    Mecânica
+  </option>
+
+</select>
+
+</td>
               <td>
 
                 <input
