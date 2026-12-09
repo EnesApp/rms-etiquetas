@@ -398,7 +398,7 @@
 /* CONTROLE DE VERSÃO */
 /* ===================================== */
 /* ===================================== */
-const APP_VERSAO = "v5"; 
+const APP_VERSAO = "v4"; 
 
     // Configuração fixa do projeto EnesApp no Supabase
     const SUPABASE_PADRAO = {
@@ -847,15 +847,15 @@ const listaBeb =
           setItensRms(listaRms);
           setLinhaSelecionadaRms((prev) => listaRms.some((x) => String(x.id) === String(prev)) ? prev : listaRms[0].id);
         }
-      return {
-  listaInv,
-  listaRms,
-  listaBeb
-};
-if (listaBeb.length > 0) {
+ if (listaBeb.length > 0) {
  setControleBebedouro(listaBeb);
 }
 
+return {
+ listaInv,
+ listaRms,
+ listaBeb
+};
       }
 
 
@@ -875,7 +875,11 @@ if (listaBeb.length > 0) {
 
           (async () => {
             try {
-              const { listaInv, listaRms } = await lerApenasDoSupabase(client);
+            const {
+ listaInv,
+ listaRms,
+ listaBeb
+} = await lerApenasDoSupabase(client);
               
                             if (
   listaBeb.length === 0 &&
@@ -989,9 +993,9 @@ if (listaBeb.length > 0) {
 await lerApenasDoSupabase(client);
           setStatusNuvem("Sincronizado");
           if (mostrarMensagem) {
-            setStatusLeitura(
-              `Sincronizado com sucesso! (Inventário TI: ${listaInv.length || atualInv.length} itens | RMS_OBRAS: ${listaRms.length || atualRms.length} itens)`
-            );
+setStatusLeitura(
+ `Sincronizado com sucesso! (Inventário TI: ${listaInv.length || atualInv.length} itens | RMS_OBRAS: ${listaRms.length || atualRms.length} itens | Bebedouro: ${listaBeb.length || atualBeb.length} itens)`
+);
           }
         } catch (err) {
           setStatusNuvem("Local");
@@ -1098,15 +1102,16 @@ await lerApenasDoSupabase(client);
             )) return true;
             return false;
           });
-          if (encontrado) {
-            setLinhaSelecionadaInv(encontrado.id);
-            setEqpSelecionado(encontrado.id);
-            setOrigemEtiqueta("INVENTARIO_TI");
-            setAviso("");
-            setStatusLeitura(
-              `Selecionado: EQP ${encontrado.id} — ${encontrado.tipo || ""} ${encontrado.modelo || ""} (PAT: ${encontrado.patrimonio || "-"})`
-            );
-          } else {
+         if (encontrado) {
+ setLinhaSelecionadaRms(encontrado.id);
+ setEqpSelecionado(encontrado.id);
+ setOrigemEtiqueta("RMS_OBRAS");
+ setAviso("");
+
+ setStatusLeitura(
+  `Item RMS selecionado: ${encontrado.rms}`
+ );
+} else {
             setAviso(`Pesquisa aplicada com "${busca}", mas nenhum EQP foi encontrado no Inventário TI.`);
             setStatusLeitura("");
           }
