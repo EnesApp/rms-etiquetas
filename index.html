@@ -398,7 +398,7 @@
 /* CONTROLE DE VERSÃO */
 /* ===================================== */
 /* ===================================== */
-const APP_VERSAO = "v5"; 
+const APP_VERSAO = "v4"; 
 
     // Configuração fixa do projeto EnesApp no Supabase
     const SUPABASE_PADRAO = {
@@ -852,11 +852,13 @@ const listaBeb =
   listaRms,
   listaBeb
 };
+if (listaBeb.length > 0) {
+ setControleBebedouro(listaBeb);
+}
+
       }
 
-if (listaBeb.length > 0) {
-  setControleBebedouro(listaBeb);
-}
+
 
       // Inicializa cliente Supabase, semeia se vazio e escuta mudanças remotas
       useEffect(() => {
@@ -874,13 +876,8 @@ if (listaBeb.length > 0) {
           (async () => {
             try {
               const { listaInv, listaRms } = await lerApenasDoSupabase(client);
-              if (listaInv.length === 0 && inventarioRef.current.length > 0) {
-                await client.from("inventario_ti").upsert(inventarioRef.current.map(invParaDb), { onConflict: "id" });
-              }
-              if (listaRms.length === 0 && itensRmsRef.current.length > 0) {
-                await client.from("rms_obras").upsert(itensRmsRef.current.map(rmsParaDb), { onConflict: "id" });
-              }
-              if (
+              
+                            if (
   listaBeb.length === 0 &&
   controleBebedouro.length > 0
 ) {
@@ -897,6 +894,14 @@ if (listaBeb.length > 0) {
     );
 
 }
+
+              if (listaInv.length === 0 && inventarioRef.current.length > 0) {
+                await client.from("inventario_ti").upsert(inventarioRef.current.map(invParaDb), { onConflict: "id" });
+              }
+              if (listaRms.length === 0 && itensRmsRef.current.length > 0) {
+                await client.from("rms_obras").upsert(itensRmsRef.current.map(rmsParaDb), { onConflict: "id" });
+              }
+
               setStatusNuvem("Sincronizado");
             } catch (err) {
               setStatusNuvem("Local");
