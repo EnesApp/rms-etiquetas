@@ -711,6 +711,29 @@ function obterStatusBebedouro(data) {
       };
     }
 
+
+function bebedouroParaDb(r) {
+  return {
+    id: Number(r.id),
+    setor: String(r.setor || ""),
+    responsavel: String(r.responsavel || ""),
+    tipo_controle: String(r.tipoControle || ""),
+    data: String(r.data || ""),
+    proxima_data: String(r.proximaData || ""),
+    updated_at: new Date().toISOString()
+  };
+}
+
+function dbParaBebedouro(row) {
+  return {
+    id: Number(row.id),
+    setor: row.setor || "Gerência",
+    responsavel: row.responsavel || "Emerson Basilio",
+    tipoControle: row.tipo_controle || "LIMPEZA 3 MESES",
+    data: row.data || hojeISO(),
+    proximaData: row.proxima_data || ""
+  };
+}
     function App() {
       const [aba, setAba] = useState("Inventário TI");
       const [origemEtiqueta, setOrigemEtiqueta] = useState("INVENTARIO_TI");
@@ -793,15 +816,28 @@ useEffect(() => {
 }, [controleBebedouro]);
 
       async function lerApenasDoSupabase(client) {
-   const [resInv, resRms] = await Promise.all([
+   const [resInv, resRms, resBeb] = await Promise.all([
   client.from("inventario_ti").select("*").order("id", { ascending: false }),
-  client.from("rms_obras").select("*").order("id", { ascending: false })
+  client.from("rms_obras").select("*").order("id", { ascending: false }),
+  client.from("controle_bebedouro").select("*").order("id", { ascending: false })
 ]);
-        if (resInv.error) throw resInv.error;
-        if (resRms.error) throw resRms.error;
+if (resInv.error) throw resInv.error;
+if (resRms.error) throw resRms.error;
+if (resBeb.error) throw resBeb.error;
+const listaInv =
+  Array.isArray(resInv.data)
+    ? resInv.data.map(dbParaInv)
+    : [];
 
-        const listaInv = Array.isArray(resInv.data) ? resInv.data.map(dbParaInv) : [];
-        const listaRms = Array.isArray(resRms.data) ? resRms.data.map(dbParaRms) : [];
+const listaRms =
+  Array.isArray(resRms.data)
+    ? resRms.data.map(dbParaRms)
+    : [];
+
+const listaBeb =
+  Array.isArray(resBeb.data)
+    ? resBeb.data.map(dbParaBebedouro)
+    : [];
 
         if (listaInv.length > 0) {
           setInventario(listaInv);
@@ -811,8 +847,16 @@ useEffect(() => {
           setItensRms(listaRms);
           setLinhaSelecionadaRms((prev) => listaRms.some((x) => String(x.id) === String(prev)) ? prev : listaRms[0].id);
         }
-        return { listaInv, listaRms };
+      return {
+  listaInv,
+  listaRms,
+  listaBeb
+};
       }
+
+if (listaBeb.length > 0) {
+  setControleBebedouro(listaBeb);
+}
 
       // Inicializa cliente Supabase, semeia se vazio e escuta mudanças remotas
       useEffect(() => {
@@ -836,6 +880,23 @@ useEffect(() => {
               if (listaRms.length === 0 && itensRmsRef.current.length > 0) {
                 await client.from("rms_obras").upsert(itensRmsRef.current.map(rmsParaDb), { onConflict: "id" });
               }
+              if (
+  listaBeb.length === 0 &&
+  controleBebedouro.length > 0
+) {
+
+  await client
+    .from("controle_bebedouro")
+    .upsert(
+      controleBebedouro.map(
+        bebedouroParaDb
+      ),
+      {
+        onConflict: "id"
+      }
+    );
+
+}
               setStatusNuvem("Sincronizado");
             } catch (err) {
               setStatusNuvem("Local");
@@ -881,6 +942,8 @@ useEffect(() => {
         try {
           const atualInv = inventarioRef.current;
           const atualRms = itensRmsRef.current;
+          const atualBeb = controleBebedouro;
+
 
           if (atualInv.length > 0) {
             const { error: errUpInv } = await client
@@ -896,7 +959,29 @@ useEffect(() => {
             if (errUpRms) throw errUpRms;
           }
 
-          const { listaInv, listaRms } = await lerApenasDoSupabase(client);
+          if (atualBeb.length > 0) {
+
+  const { error: errUpBeb } =
+    await client
+      .from("controle_bebedouro")
+      .upsert(
+        atualBeb.map(bebedouroParaDb),
+        {
+          onConflict: "id"
+        }
+      );
+
+  if (errUpBeb)
+    throw errUpBeb;
+
+}
+
+      const {
+  listaInv,
+  listaRms,
+  listaBeb
+} =
+await lerApenasDoSupabase(client);
           setStatusNuvem("Sincronizado");
           if (mostrarMensagem) {
             setStatusLeitura(
@@ -1032,9 +1117,12 @@ useEffect(() => {
             setEqpSelecionado(encontrado.id);
             setOrigemEtiqueta("RMS_OBRAS");
             setAviso("");
-            setStatusLeitura(
-              `Selecionado: EQP ${encontrado.id} — ${encontrado.descricao || "Item"} (PAT: ${encontrado.patrimonio || "-"} | RM: ${encontrado.rms || "-"})`
-            );
+    setStatusLeitura(
+  `Sincronizado com sucesso!
+(Inventário TI: ${listaInv.length || atualInv.length} itens |
+RMS_OBRAS: ${listaRms.length || atualRms.length} itens |
+Bebedouro: ${listaBeb.length || atualBeb.length} itens)`
+);
           } else {
             setAviso(`Pesquisa aplicada com "${busca}", mas nenhum item foi encontrado na RMS_OBRAS.`);
             setStatusLeitura("");
@@ -1555,69 +1643,121 @@ useEffect(() => {
       }
 
 function atualizarCampoBebedouro(
-  index,
-  campo,
-  valor
+ index,
+ campo,
+ valor
 ) {
 
-  setControleBebedouro((prev) => {
+ let itemAtualizado = null;
 
-    const copia = [...prev];
+ setControleBebedouro((prev) => {
 
-    copia[index] = {
-      ...copia[index],
-      [campo]: valor
-    };
+  const copia = [...prev];
 
-    copia[index].proximaData =
-      calcularProximaDataBebedouro(
-        copia[index].data,
-        copia[index].tipoControle
-      );
+  copia[index] = {
+   ...copia[index],
+   [campo]: valor
+  };
 
-    return copia;
+  copia[index].proximaData =
+   calcularProximaDataBebedouro(
+    copia[index].data,
+    copia[index].tipoControle
+   );
 
-  });
+  itemAtualizado = copia[index];
+
+  return copia;
+
+ });
+
+ setTimeout(() => {
+
+  if (itemAtualizado) {
+
+   salvarItemNoSupabase(
+    "controle_bebedouro",
+    bebedouroParaDb(itemAtualizado)
+   );
+
+  }
+
+ }, 0);
 
 }
-
 function adicionarLinhaBebedouro() {
 
-  setControleBebedouro((prev) => {
+ let novaLinha = null;
 
-    const proximoId =
-      prev.reduce(
-        (max, r) =>
-          Math.max(max, Number(r.id) || 0),
-        0
-      ) + 1;
+ setControleBebedouro((prev) => {
 
-    const hoje = hojeISO();
+  const proximoId =
+   prev.reduce(
+    (max, r) =>
+     Math.max(max, Number(r.id) || 0),
+    0
+   ) + 1;
 
-    const novaLinha = {
-      id: proximoId,
-      setor: "Gerência",
-      responsavel: "Emerson Basilio",
-      tipoControle: "LIMPEZA 3 MESES",
-      data: hoje,
-      proximaData:
-        calcularProximaDataBebedouro(
-          hoje,
-          "LIMPEZA 3 MESES"
-        )
-    };
+  const hoje = hojeISO();
 
-    return [novaLinha, ...prev];
+  novaLinha = {
+   id: proximoId,
+   setor: "Gerência",
+   responsavel: "Emerson Basilio",
+   tipoControle: "LIMPEZA 3 MESES",
+   data: hoje,
+   proximaData:
+    calcularProximaDataBebedouro(
+     hoje,
+     "LIMPEZA 3 MESES"
+    )
+  };
 
-  });
+  return [novaLinha, ...prev];
+
+ });
+
+ setTimeout(() => {
+
+  if (novaLinha) {
+
+   salvarItemNoSupabase(
+    "controle_bebedouro",
+    bebedouroParaDb(novaLinha)
+   );
+
+  }
+
+ }, 0);
 
 }
 
 function excluirLinhaBebedouro(index) {
 
-  setControleBebedouro((prev) =>
-    prev.filter((_, i) => i !== index)
+ let removido = null;
+
+ setControleBebedouro((prev) => {
+
+  removido = prev[index];
+
+  return prev.filter(
+   (_, i) => i !== index
   );
+
+ });
+
+ setTimeout(() => {
+
+  if (removido) {
+
+   excluirItemNoSupabase(
+    "controle_bebedouro",
+    removido.id
+   );
+
+  }
+
+ }, 0);
 
 }
 
