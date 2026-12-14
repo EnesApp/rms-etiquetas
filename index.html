@@ -398,7 +398,7 @@
 /* CONTROLE DE VERSÃO */
 /* ===================================== */
 /* ===================================== */
-const APP_VERSAO = "v6"; 
+const APP_VERSAO = "v7"; 
 
     // Configuração fixa do projeto EnesApp no Supabase
     const SUPABASE_PADRAO = {
@@ -2028,8 +2028,17 @@ function imprimirEtiquetaBebedouro(item) {
       <title>Etiqueta Controle Tarefas CO</title>
       <style>
         @page {
-          size: 102mm 50mm;
+          size: 100mm 50mm portrait;
           margin: 0;
+        }
+
+        html, body {
+          width: 100mm;
+          height: 50mm;
+          margin: 0 !important;
+          padding: 0 !important;
+          background: #fff;
+          overflow: hidden;
         }
 
         * {
@@ -2037,31 +2046,30 @@ function imprimirEtiquetaBebedouro(item) {
           font-family: Arial, Helvetica, sans-serif;
         }
 
-        body {
-          margin: 0;
-          padding: 0;
-          background: #fff;
-        }
-
         .etiqueta {
-          width: 98mm;
+          width: 94mm;
           height: 46mm;
           margin: 2mm auto;
           border: 1pt solid #000;
-          padding: 1.5mm 2mm 0 2mm;
+          padding: 1mm 1.5mm 0 1.5mm;
           overflow: hidden;
           display: flex;
           flex-direction: column;
           justify-content: space-between;
+          page-break-inside: avoid;
+          break-inside: avoid;
         }
 
         .titulo {
           text-align: center;
-          font-size: 12pt;
+          font-size: 9.5pt;
           font-weight: bold;
           border-bottom: 1px solid #cbd5e1;
-          padding-bottom: 1mm;
+          padding-bottom: 0.8mm;
           margin: 0;
+          white-space: nowrap;
+          overflow: hidden;
+          text-overflow: ellipsis;
         }
 
         .corpo {
@@ -2069,33 +2077,40 @@ function imprimirEtiquetaBebedouro(item) {
           display: flex;
           align-items: center;
           justify-content: space-between;
-          padding: 1mm 0;
+          padding: 0.8mm 0;
+          min-height: 0;
+          overflow: hidden;
         }
 
         .info {
           flex: 1;
-          padding-right: 2mm;
-          line-height: 1.25;
+          min-width: 0;
+          padding-right: 1.5mm;
+          line-height: 1.18;
+          overflow: hidden;
         }
 
         .info p {
-          font-size: 7.5pt;
-          margin: 0.4mm 0;
+          font-size: 6.5pt;
+          margin: 0.35mm 0;
+          white-space: nowrap;
+          overflow: hidden;
+          text-overflow: ellipsis;
         }
 
         .qr-area {
-          width: 24mm;
-          min-width: 24mm;
+          width: 17mm;
+          min-width: 17mm;
           display: flex;
           align-items: center;
           justify-content: center;
           border-left: 1px solid #cbd5e1;
-          padding-left: 2mm;
+          padding-left: 1.5mm;
         }
 
         .qr-area img {
-          width: 21mm;
-          height: 21mm;
+          width: 14.5mm;
+          height: 14.5mm;
           display: block;
         }
 
@@ -2103,10 +2118,11 @@ function imprimirEtiquetaBebedouro(item) {
           background: #1f497d;
           color: #fff;
           text-align: center;
-          font-size: 7pt;
+          font-size: 6.8pt;
           font-weight: bold;
           padding: 1mm 2mm;
-          margin: 0 -2mm;
+          margin: 0 -1.5mm;
+          white-space: nowrap;
           -webkit-print-color-adjust: exact;
           print-color-adjust: exact;
         }
@@ -2121,7 +2137,7 @@ function imprimirEtiquetaBebedouro(item) {
             <p><b>SETOR:</b> ${escaparHTML(item.setor)}</p>
             <p><b>RESPONSÁVEL:</b> ${escaparHTML(item.responsavel)}</p>
             <p><b>CONTROLE:</b> ${escaparHTML(item.tipoControle)}</p>
-            <p><b>DATA:</b> ${escaparHTML(formatarDataBR(item.data))} | <b>PRÓXIMA:</b> ${escaparHTML(formatarDataBR(item.proximaData))}</p>
+            <p><b>DATA:</b> ${escaparHTML(formatarDataBR(item.data))} | <b>PRÓX.:</b> ${escaparHTML(formatarDataBR(item.proximaData))}</p>
             <p><b>STATUS:</b> ${escaparHTML(status)}</p>
           </div>
           <div class="qr-area">
