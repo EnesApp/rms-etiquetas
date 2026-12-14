@@ -470,6 +470,16 @@ const BEBEDOURO_INICIAL = [
     )
   }
 ];
+/* ===================================== */
+/* CADASTRO DE LOCAIS - TAREFAS CO       */
+/* ===================================== */
+
+const LOCAIS_TAREFAS_CO_INICIAL = [
+  { id: 1, nome: "Bebedouro Gerência" },
+  { id: 2, nome: "Bebedouro Comercial" },
+  { id: 3, nome: "Bebedouro Cozinha" },
+  { id: 4, nome: "Bebedouro Mecânica" }
+];
 
     function normalizarStatusInv(valor) {
       const txt = String(valor || "").trim().toLowerCase();
@@ -734,6 +744,21 @@ function dbParaBebedouro(row) {
     proximaData: row.proxima_data || ""
   };
 }
+
+function localTarefaParaDb(r) {
+  return {
+    id: Number(r.id),
+    nome: String(r.nome || ""),
+    updated_at: new Date().toISOString()
+  };
+}
+
+function dbParaLocalTarefa(row) {
+  return {
+    id: Number(row.id),
+    nome: row.nome || ""
+  };
+}
     function App() {
       const [aba, setAba] = useState("Inventário TI");
       const [origemEtiqueta, setOrigemEtiqueta] = useState("INVENTARIO_TI");
@@ -757,6 +782,12 @@ const [controleBebedouro, setControleBebedouro] = useState(() =>
   carregarListaSegura(
     "controle_bebedouro_v1",
     BEBEDOURO_INICIAL
+  )
+);
+const [locaisTarefasCO, setLocaisTarefasCO] = useState(() =>
+  carregarListaSegura(
+    "locais_tarefas_co_v1",
+    LOCAIS_TAREFAS_CO_INICIAL
   )
 );
 
@@ -814,30 +845,35 @@ useEffect(() => {
     );
   } catch (e) {}
 }, [controleBebedouro]);
+/* ===================================== */
+/* SALVAR LOCAIS - TAREFAS CO            */
+/* ===================================== */
 
-      async function lerApenasDoSupabase(client) {
-   const [resInv, resRms, resBeb] = await Promise.all([
-  client.from("inventario_ti").select("*").order("id", { ascending: false }),
-  client.from("rms_obras").select("*").order("id", { ascending: false }),
-  client.from("controle_bebedouro").select("*").order("id", { ascending: false })
-]);
-if (resInv.error) throw resInv.error;
-if (resRms.error) throw resRms.error;
-if (resBeb.error) throw resBeb.error;
-const listaInv =
-  Array.isArray(resInv.data)
-    ? resInv.data.map(dbParaInv)
-    : [];
+useEffect(() => {
+  try {
+    localStorage.setItem(
+      "locais_tarefas_co_v1",
+      JSON.stringify(locaisTarefasCO)
+    );
+  } catch (e) {}
+}, [locaisTarefasCO]);
 
-const listaRms =
-  Array.isArray(resRms.data)
-    ? resRms.data.map(dbParaRms)
-    : [];
+async function lerApenasDoSupabase(client) {
+        const [resInv, resRms, resBeb, resLocais] = await Promise.all([
+          client.from("inventario_ti").select("*").order("id", { ascending: false }),
+          client.from("rms_obras").select("*").order("id", { ascending: false }),
+          client.from("controle_bebedouro").select("*").order("id", { ascending: false }),
+          client.from("locais_tarefas_co").select("*").order("id", { ascending: true })
+        ]);
+        if (resInv.error) throw resInv.error;
+        if (resRms.error) throw resRms.error;
+        if (resBeb.error) throw resBeb.error;
+        if (resLocais.error) throw resLocais.error;
 
-const listaBeb =
-  Array.isArray(resBeb.data)
-    ? resBeb.data.map(dbParaBebedouro)
-    : [];
+        const listaInv = Array.isArray(resInv.data) ? resInv.data.map(dbParaInv) : [];
+        const listaRms = Array.isArray(resRms.data) ? resRms.data.map(dbParaRms) : [];
+        const listaBeb = Array.isArray(resBeb.data) ? resBeb.data.map(dbParaBebedouro) : [];
+        const listaLocais = Array.isArray(resLocais.data) ? resLocais.data.map(dbParaLocalTarefa) : [];
 
         if (listaInv.length > 0) {
           setInventario(listaInv);
@@ -847,15 +883,19 @@ const listaBeb =
           setItensRms(listaRms);
           setLinhaSelecionadaRms((prev) => listaRms.some((x) => String(x.id) === String(prev)) ? prev : listaRms[0].id);
         }
- if (listaBeb.length > 0) {
- setControleBebedouro(listaBeb);
-}
+        if (listaBeb.length > 0) {
+          setControleBebedouro(listaBeb);
+        }
+        if (listaLocais.length > 0) {
+          setLocaisTarefasCO(listaLocais);
+        }
 
-return {
- listaInv,
- listaRms,
- listaBeb
-};
+        return {
+          listaInv,
+          listaRms,
+          listaBeb,
+          listaLocais
+        };
       }
 
 
@@ -969,28 +1009,25 @@ return {
           }
 
           if (atualBeb.length > 0) {
+            const { error: errUpBeb } = await client
+              .from("controle_bebedouro")
+              .upsert(atualBeb.map(bebedouroParaDb), { onConflict: "id" });
+            if (errUpBeb) throw errUpBeb;
+          }
 
-  const { error: errUpBeb } =
-    await client
-      .from("controle_bebedouro")
-      .upsert(
-        atualBeb.map(bebedouroParaDb),
-        {
-          onConflict: "id"
-        }
-      );
+          if (locaisTarefasCO.length > 0) {
+            const { error: errUpLocais } = await client
+              .from("locais_tarefas_co")
+              .upsert(locaisTarefasCO.map(localTarefaParaDb), { onConflict: "id" });
+            if (errUpLocais) throw errUpLocais;
+          }
 
-  if (errUpBeb)
-    throw errUpBeb;
-
-}
-
-      const {
-  listaInv,
-  listaRms,
-  listaBeb
-} =
-await lerApenasDoSupabase(client);
+          const {
+            listaInv,
+            listaRms,
+            listaBeb,
+            listaLocais
+          } = await lerApenasDoSupabase(client);
           setStatusNuvem("Sincronizado");
           if (mostrarMensagem) {
 setStatusLeitura(
@@ -1695,6 +1732,68 @@ function atualizarCampoBebedouro(
  }, 0);
 
 }
+
+/* ===================================== */
+/* GERENCIAMENTO DE LOCAIS - TAREFAS CO  */
+/* ===================================== */
+
+// Adicionar novo local
+function adicionarLocalTarefasCO() {
+  setLocaisTarefasCO((prev) => {
+    const proximoId =
+      prev.reduce(
+        (max, item) => Math.max(max, Number(item.id) || 0),
+        0
+      ) + 1;
+
+    const novoLocal = {
+      id: proximoId,
+      nome: ""
+    };
+
+    return [...prev, novoLocal];
+  });
+}
+
+// Editar nome do local
+function atualizarLocalTarefasCO(id, novoNome) {
+  setLocaisTarefasCO((prev) =>
+    prev.map((item) =>
+      item.id === id
+        ? { ...item, nome: novoNome }
+        : item
+    )
+  );
+}
+
+// Excluir local
+function excluirLocalTarefasCO(id) {
+  const local = locaisTarefasCO.find(
+    (item) => item.id === id
+  );
+
+  if (!local) return;
+
+  const utilizado = controleBebedouro.some(
+    (item) => item.setor === local.nome
+  );
+
+  if (utilizado) {
+    alert(
+      "Este local está sendo utilizado em um registro do Controle Tarefas CO e não pode ser excluído."
+    );
+    return;
+  }
+
+  if (!window.confirm("Deseja realmente excluir este local?")) {
+    return;
+  }
+
+  setLocaisTarefasCO((prev) =>
+    prev.filter((item) => item.id !== id)
+  );
+}
+
 function adicionarLinhaBebedouro() {
 
  let novaLinha = null;
@@ -1742,6 +1841,34 @@ function adicionarLinhaBebedouro() {
 
 }
 
+function enviarWhatsappBebedouro(item) {
+  // const telefone = "5511999999999";
+
+  const status = obterStatusBebedouro(item.proximaData);
+
+  const mensagem = `
+🧾 *CONTROLE DE TAREFAS CO*
+
+*ID:* ${item.id}
+*SETOR:* ${item.setor}
+*RESPONSÁVEL:* ${item.responsavel}
+*TIPO DE CONTROLE:* ${item.tipoControle}
+*DATA EXECUTADA:* ${formatarDataBR(item.data)}
+*PRÓXIMA MANUTENÇÃO:* ${formatarDataBR(item.proximaData)}
+*STATUS:* ${status}
+
+-------------------------
+*ENESAPP*
+*CONFERIDO POR EMERSON*
+`;
+
+  // const url = `https://wa.me/${telefone}?text=${encodeURIComponent(mensagem)}`;
+     const url = `https://wa.me/?text=${encodeURIComponent(mensagem)}`;
+
+  window.open(url, "_blank");
+}
+
+
 function excluirLinhaBebedouro(index) {
 
  let removido = null;
@@ -1770,6 +1897,149 @@ function excluirLinhaBebedouro(index) {
  }, 0);
 
 }
+
+/* ===================================== */
+/* FUNÇÕES DE LOCAIS - TAREFAS CO        */
+/* ===================================== */
+
+function adicionarLocalTarefaCO() {
+  let novoItem = null;
+  setLocaisTarefasCO((prev) => {
+    const proximoId =
+      prev.reduce((max, r) => Math.max(max, Number(r.id) || 0), 0) + 1;
+    novoItem = { id: proximoId, nome: `Novo Local ${proximoId}` };
+    return [...prev, novoItem];
+  });
+  if (novoItem) {
+    salvarItemNoSupabase("locais_tarefas_co", localTarefaParaDb(novoItem));
+  }
+}
+
+function atualizarLocalTarefaCO(id, novoNome) {
+  let itemAtualizado = null;
+  setLocaisTarefasCO((prev) =>
+    prev.map((item) => {
+      if (String(item.id) === String(id)) {
+        itemAtualizado = { ...item, nome: novoNome };
+        return itemAtualizado;
+      }
+      return item;
+    })
+  );
+  if (itemAtualizado) {
+    salvarItemNoSupabase("locais_tarefas_co", localTarefaParaDb(itemAtualizado));
+  }
+}
+
+function excluirLocalTarefaCO(id) {
+  setLocaisTarefasCO((prev) =>
+    prev.filter((item) => String(item.id) !== String(id))
+  );
+  excluirItemNoSupabase("locais_tarefas_co", id);
+}
+
+function imprimirEtiquetaBebedouro(item) {
+  const status = obterStatusBebedouro(item.proximaData);
+
+  const escaparHTML = (valor) =>
+    String(valor ?? "").replace(/[&<>"']/g, (c) => ({
+      "&": "&amp;",
+      "<": "&lt;",
+      ">": "&gt;",
+      '"': "&quot;",
+      "'": "&#39;"
+    }[c]));
+
+  const janela = window.open("", "_blank");
+
+  if (!janela) {
+    alert("Permita pop-ups para imprimir a etiqueta.");
+    return;
+  }
+
+  const conteudo = `
+    <!DOCTYPE html>
+    <html lang="pt-BR">
+    <head>
+      <meta charset="UTF-8">
+      <title>Etiqueta Controle Tarefas CO</title>
+      <style>
+        @page {
+          size: 100mm 50mm;
+          margin: 0;
+        }
+
+        * {
+          box-sizing: border-box;
+          font-family: Arial, sans-serif;
+        }
+
+        body {
+          margin: 0;
+          padding: 2mm;
+          background: white;
+        }
+
+        .etiqueta {
+          width: 96mm;
+          height: 46mm;
+          border: 1px solid black;
+          padding: 2mm;
+          overflow: hidden;
+        }
+
+        h3 {
+          text-align: center;
+          font-size: 13px;
+          margin: 0 0 5px;
+          border-bottom: 1px solid black;
+        }
+
+        p {
+          font-size: 10px;
+          margin: 3px 0;
+        }
+
+        .rodape {
+          text-align: center;
+          font-size: 9px;
+          font-weight: bold;
+          border-top: 1px solid black;
+          margin-top: 5px;
+          padding-top: 3px;
+        }
+      </style>
+    </head>
+    <body>
+      <div class="etiqueta">
+        <h3>CONTROLE DE TAREFAS CO</h3>
+
+        <p><b>ID:</b> ${escaparHTML(item.id)}</p>
+        <p><b>SETOR:</b> ${escaparHTML(item.setor)}</p>
+        <p><b>RESPONSÁVEL:</b> ${escaparHTML(item.responsavel)}</p>
+        <p><b>CONTROLE:</b> ${escaparHTML(item.tipoControle)}</p>
+        <p><b>DATA:</b> ${escaparHTML(formatarDataBR(item.data))}</p>
+        <p><b>PRÓXIMA:</b> ${escaparHTML(formatarDataBR(item.proximaData))}</p>
+        <p><b>STATUS:</b> ${escaparHTML(status)}</p>
+
+        <div class="rodape">
+          CONFERIDO POR EMERSON
+        </div>
+      </div>
+    </body>
+    </html>
+  `;
+
+  janela.document.open();
+  janela.document.write(conteudo);
+  janela.document.close();
+
+  janela.onload = () => {
+    janela.focus();
+    janela.print();
+  };
+}
+
 
      async function imprimirEtiqueta() {
   if (!itemEtiqueta) {
@@ -1826,7 +2096,7 @@ function excluirLinhaBebedouro(index) {
     setAba("CONTROLE_BEBEDOURO");
   }}
 >
-  Controle Bebedouro
+  Controle Tarefas 
 </button>
 
  <button
@@ -2341,7 +2611,7 @@ function excluirLinhaBebedouro(index) {
 <div className="card">
 
   <div className="banner">
-    CONTROLE DE BEBEDOURO
+    CONTROLE DE TAREFAS CO
   </div>
 
   <div
@@ -2394,41 +2664,31 @@ function excluirLinhaBebedouro(index) {
 
             <tr key={row.id}>
 
-              <td>
+       <td>
                 {row.id}
               </td>
-               <td>
-
-<select
-  value={row.setor}
-  onChange={(e)=>
-    atualizarCampoBebedouro(
-      index,
-      "setor",
-      e.target.value
-    )
-  }
->
-
-  <option value="Gerência">
-    Gerência
-  </option>
-
-  <option value="Comercial">
-    Comercial
-  </option>
-
-  <option value="Cozinha">
-    Cozinha
-  </option>
-
-  <option value="Mecânica">
-    Mecânica
-  </option>
-
-</select>
-
-</td>
+              <td>
+                <select
+                  value={row.setor}
+                  onChange={(e) =>
+                    atualizarCampoBebedouro(
+                      index,
+                      "setor",
+                      e.target.value
+                    )
+                  }
+                >
+                  {row.setor &&
+                    !locaisTarefasCO.some((local) => local.nome === row.setor) && (
+                      <option value={row.setor}>{row.setor}</option>
+                    )}
+                  {locaisTarefasCO.map((local) => (
+                    <option key={local.id} value={local.nome}>
+                      {local.nome}
+                    </option>
+                  ))}
+                </select>
+              </td>
               <td>
 
       <select
@@ -2516,18 +2776,33 @@ function excluirLinhaBebedouro(index) {
 
               </td>
 
-              <td>
+             <td className="col-acao" onClick={(e) => e.stopPropagation()}>
+  <select
+    className="acao-select"
+    value=""
+    onChange={(e) => {
+      const escolha = e.target.value;
+      e.target.value = "";
 
-                <button
-                  className="btn-reset"
-                  onClick={() =>
-                    excluirLinhaBebedouro(index)
-                  }
-                >
-                  Excluir
-                </button>
+      if (escolha === "whatsapp") {
+        enviarWhatsappBebedouro(row);
+      }
 
-              </td>
+      if (escolha === "etiqueta") {
+        imprimirEtiquetaBebedouro(row);
+      }
+
+      if (escolha === "excluir") {
+        excluirLinhaBebedouro(index);
+      }
+    }}
+  >
+<option value="" disabled>Ação...</option>
+    <option value="whatsapp">📲 Enviar WhatsApp</option>
+    <option value="etiqueta">🖨️ Imprimir Etiqueta</option>
+    <option value="excluir">🗑️ Excluir</option>
+  </select>
+</td>
 
             </tr>
 
@@ -2539,6 +2814,74 @@ function excluirLinhaBebedouro(index) {
 
     </table>
 
+  </div>
+
+  <div style={{ marginTop: 22, paddingTop: 14, borderTop: "2px solid #cbd5e1" }}>
+    <div className="banner">CADASTRO DE LOCAIS / TAREFAS</div>
+
+    <div
+      style={{
+        marginTop: 10,
+        display: "flex",
+        gap: 8,
+        flexWrap: "wrap",
+        alignItems: "center"
+      }}
+    >
+      <button
+        type="button"
+        className="btn-add"
+        onClick={adicionarLocalTarefaCO}
+      >
+        + Adicionar Local / Tarefa
+      </button>
+    </div>
+
+    <div className="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th className="col-id">ID</th>
+            <th>Nome do Local / Tarefa</th>
+            <th className="col-acao">Ação</th>
+          </tr>
+        </thead>
+        <tbody>
+          {locaisTarefasCO.map((local) => (
+            <tr key={local.id}>
+              <td className="col-id">{local.id}</td>
+              <td>
+                <input
+                  type="text"
+                  value={local.nome}
+                  placeholder="Digite o nome do local ou tarefa"
+                  onChange={(e) =>
+                    atualizarLocalTarefaCO(local.id, e.target.value)
+                  }
+                />
+              </td>
+              <td className="col-acao">
+                <button
+                  type="button"
+                  className="btn-reset"
+                  style={{ padding: "5px 8px", fontSize: 11.5 }}
+                  onClick={() => excluirLocalTarefaCO(local.id)}
+                >
+                  Excluir
+                </button>
+              </td>
+            </tr>
+          ))}
+          {locaisTarefasCO.length === 0 && (
+            <tr>
+              <td colSpan="3" style={{ padding: 12, color: "#64748b" }}>
+                Nenhum local ou tarefa cadastrado. Clique em "+ Adicionar Local / Tarefa".
+              </td>
+            </tr>
+          )}
+        </tbody>
+      </table>
+    </div>
   </div>
 
 </div>
