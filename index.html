@@ -398,7 +398,7 @@
 /* CONTROLE DE VERSÃO */
 /* ===================================== */
 /* ===================================== */
-const APP_VERSAO = "v6"; 
+const APP_VERSAO = "v5"; 
 
     // Configuração fixa do projeto EnesApp no Supabase
     const SUPABASE_PADRAO = {
@@ -555,6 +555,10 @@ function calcularProximaDataBebedouro(data, tipoControle) {
   if (!data) return "";
 
   const dt = new Date(data + "T00:00:00");
+
+  if (tipoControle === "LIMPEZA 1 MES") {
+    dt.setMonth(dt.getMonth() + 1);
+  }
 
   if (tipoControle === "LIMPEZA 3 MESES") {
     dt.setMonth(dt.getMonth() + 3);
@@ -794,6 +798,7 @@ const [locaisTarefasCO, setLocaisTarefasCO] = useState(() =>
 
       const [pesquisaInv, setPesquisaInv] = useState("");
       const [pesquisaRms, setPesquisaRms] = useState("");
+      const [pesquisaBebedouro, setPesquisaBebedouro] = useState("");
 
       const [linhaSelecionadaInv, setLinhaSelecionadaInv] = useState(() => {
         const ini = carregarListaSegura("inventario_ti_itens_v1", INVENTARIO_INICIAL);
@@ -1121,6 +1126,21 @@ setStatusLeitura(
             row.status, row.rms, row.idProduto
           ];
           return campos.some((val) => String(val ?? "").toLowerCase().includes(termoRms));
+        });
+
+      const termoBebedouro = pesquisaBebedouro.trim().toLowerCase();
+      const bebedouroFiltrado = controleBebedouro
+        .map((row, index) => ({ row, index }))
+        .filter(({ row }) => {
+          if (!termoBebedouro) return true;
+          const statusTexto = obterStatusBebedouro(row.proximaData);
+          const campos = [
+            row.id, row.setor, row.responsavel, row.tipoControle,
+            row.data, formatarDataBR(row.data),
+            row.proximaData, formatarDataBR(row.proximaData),
+            statusTexto
+          ];
+          return campos.some((val) => String(val ?? "").toLowerCase().includes(termoBebedouro));
         });
 
       function aplicarBuscaESelecao(dadosQR, abaAlvo) {
@@ -2614,6 +2634,28 @@ function imprimirEtiquetaBebedouro(item) {
     CONTROLE DE TAREFAS CO
   </div>
 
+  <div className="toolbar-rms">
+    <input
+      type="text"
+      className="search-box"
+      placeholder="Pesquisar em qualquer coluna (ID, Setor, Responsável, Tipo de Controle, Data, Próxima Data, Status...)"
+      value={pesquisaBebedouro}
+      onChange={(e) => setPesquisaBebedouro(e.target.value)}
+    />
+    {pesquisaBebedouro && (
+      <button
+        type="button"
+        className="btn-clear"
+        onClick={() => setPesquisaBebedouro("")}
+      >
+        Limpar
+      </button>
+    )}
+    <span className="contador-filtro">
+      Exibindo {bebedouroFiltrado.length} de {controleBebedouro.length}
+    </span>
+  </div>
+
   <div
     style={{
       marginTop: 10,
@@ -2653,7 +2695,7 @@ function imprimirEtiquetaBebedouro(item) {
 
       <tbody>
 
-        {controleBebedouro.map((row,index)=>{
+        {bebedouroFiltrado.map(({ row, index }) => {
 
           const status =
             obterStatusBebedouro(
@@ -2715,7 +2757,7 @@ function imprimirEtiquetaBebedouro(item) {
 
                 <select
                   value={row.tipoControle}
-                  onChange={(e)=>
+                  onChange={(e) =>
                     atualizarCampoBebedouro(
                       index,
                       "tipoControle",
@@ -2723,6 +2765,9 @@ function imprimirEtiquetaBebedouro(item) {
                     )
                   }
                 >
+                  <option value="LIMPEZA 1 MES">
+                    LIMPEZA 1 MES
+                  </option>
 
                   <option value="LIMPEZA 3 MESES">
                     LIMPEZA 3 MESES
@@ -2731,7 +2776,6 @@ function imprimirEtiquetaBebedouro(item) {
                   <option value="TROCA DE FILTRO 6 MESES">
                     TROCA DE FILTRO 6 MESES
                   </option>
-
                 </select>
 
               </td>
