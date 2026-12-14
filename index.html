@@ -398,7 +398,7 @@
 /* CONTROLE DE VERSÃO */
 /* ===================================== */
 /* ===================================== */
-const APP_VERSAO = "v6"; 
+const APP_VERSAO = "v5"; 
 
     // Configuração fixa do projeto EnesApp no Supabase
     const SUPABASE_PADRAO = {
@@ -612,18 +612,22 @@ function obterStatusBebedouro(data) {
 
     function parsearDadosQR(textoBruto) {
       const raw = String(textoBruto || "").trim();
-      if (!raw) return { pat: "", rm: "", termoFiltro: "" };
+      if (!raw) return { pat: "", rm: "", tarefa: "", setor: "", termoFiltro: "" };
 
       const patMatch = raw.match(/PAT\s*:\s*([^|]+)/i);
       const rmMatch = raw.match(/RM\s*:\s*([^|]+)/i);
+      const tarefaMatch = raw.match(/TAREFA\s*:\s*([^|]+)/i);
+      const setorMatch = raw.match(/SETOR\s*:\s*([^|]+)/i);
 
       const pat = patMatch ? patMatch[1].trim() : "";
       const rm = rmMatch ? rmMatch[1].trim() : "";
+      const tarefa = tarefaMatch ? tarefaMatch[1].trim() : "";
+      const setor = setorMatch ? setorMatch[1].trim() : "";
 
       const patLimpo = temPatrimonioValido(pat) ? pat : "";
-      const termoFiltro = patLimpo || rm || raw;
+      const termoFiltro = patLimpo || rm || setor || tarefa || raw;
 
-      return { pat: patLimpo, rm, termoFiltro };
+      return { pat: patLimpo, rm, tarefa, setor, termoFiltro };
     }
 
     function formatarStatusEtiqueta(statusBruto) {
@@ -1144,8 +1148,8 @@ setStatusLeitura(
         });
 
       function aplicarBuscaESelecao(dadosQR, abaAlvo) {
-        const { pat, rm, termoFiltro } = dadosQR;
-        const busca = String(termoFiltro || pat || rm || "").trim();
+        const { pat, rm, tarefa, setor, termoFiltro } = dadosQR;
+        const busca = String(termoFiltro || pat || rm || setor || tarefa || "").trim();
 
         if (abaAlvo === "Inventário TI") {
           setPesquisaInv(busca);
@@ -1159,17 +1163,36 @@ setStatusLeitura(
             )) return true;
             return false;
           });
-         if (encontrado) {
- setLinhaSelecionadaRms(encontrado.id);
- setEqpSelecionado(encontrado.id);
- setOrigemEtiqueta("RMS_OBRAS");
- setAviso("");
-
- setStatusLeitura(
-  `Item RMS selecionado: ${encontrado.rms}`
- );
-} else {
+          if (encontrado) {
+            setLinhaSelecionadaInv(encontrado.id);
+            setEqpSelecionado(encontrado.id);
+            setOrigemEtiqueta("INVENTARIO_TI");
+            setAviso("");
+            setStatusLeitura(`EQP selecionado: ${encontrado.id}`);
+          } else {
             setAviso(`Pesquisa aplicada com "${busca}", mas nenhum EQP foi encontrado no Inventário TI.`);
+            setStatusLeitura("");
+          }
+        } else if (abaAlvo === "CONTROLE_BEBEDOURO") {
+          const termoTarefa = String(setor || tarefa || busca || "").trim();
+          setPesquisaBebedouro(termoTarefa);
+          const encontrado = controleBebedouro.find((r) => {
+            if (tarefa && String(r.id).trim() === String(tarefa).trim()) return true;
+            if (setor && String(r.setor || "").trim().toLowerCase() === setor.toLowerCase()) return true;
+            if (termoTarefa) {
+              return (
+                String(r.id).includes(termoTarefa) ||
+                String(r.setor || "").toLowerCase().includes(termoTarefa.toLowerCase()) ||
+                String(r.tipoControle || "").toLowerCase().includes(termoTarefa.toLowerCase())
+              );
+            }
+            return false;
+          });
+          if (encontrado) {
+            setAviso("");
+            setStatusLeitura(`Tarefa selecionada: ID ${encontrado.id} — ${encontrado.setor}`);
+          } else {
+            setAviso(`Pesquisa aplicada com "${termoTarefa}", mas nenhum registro foi encontrado no Controle de Tarefas CO.`);
             setStatusLeitura("");
           }
         } else {
@@ -1184,12 +1207,7 @@ setStatusLeitura(
             setEqpSelecionado(encontrado.id);
             setOrigemEtiqueta("RMS_OBRAS");
             setAviso("");
-    setStatusLeitura(
-  `Sincronizado com sucesso!
-(Inventário TI: ${listaInv.length || atualInv.length} itens |
-RMS_OBRAS: ${listaRms.length || atualRms.length} itens |
-Bebedouro: ${listaBeb.length || atualBeb.length} itens)`
-);
+            setStatusLeitura(`Item RMS selecionado: ${encontrado.rms}`);
           } else {
             setAviso(`Pesquisa aplicada com "${busca}", mas nenhum item foi encontrado na RMS_OBRAS.`);
             setStatusLeitura("");
@@ -1198,7 +1216,7 @@ Bebedouro: ${listaBeb.length || atualBeb.length} itens)`
       }
 
       useEffect(() => {
-        if (!cameraAtiva || (aba !== "Inventário TI" && aba !== "RMS_OBRAS")) {
+        if (!cameraAtiva || (aba !== "Inventário TI" && aba !== "RMS_OBRAS" && aba !== "CONTROLE_BEBEDOURO")) {
           if (scannerInstanceRef.current) {
             scannerInstanceRef.current.stop().catch(() => {}).finally(() => {
               scannerInstanceRef.current = null;
@@ -1213,7 +1231,12 @@ Bebedouro: ${listaBeb.length || atualBeb.length} itens)`
           return;
         }
 
-        const containerId = aba === "Inventário TI" ? "qr-reader-inv" : "qr-reader-rms";
+        const containerId =
+          aba === "Inventário TI"
+            ? "qr-reader-inv"
+            : aba === "CONTROLE_BEBEDOURO"
+            ? "qr-reader-bebedouro"
+            : "qr-reader-rms";
         const html5QrCode = new Html5Qrcode(containerId);
         scannerInstanceRef.current = html5QrCode;
 
@@ -1970,6 +1993,26 @@ function imprimirEtiquetaBebedouro(item) {
       "'": "&#39;"
     }[c]));
 
+  let qrDataUrl = "";
+  if (typeof QRCode !== "undefined") {
+    try {
+      const tempDiv = document.createElement("div");
+      new QRCode(tempDiv, {
+        text: `TAREFA: ${item.id} | SETOR: ${String(item.setor || "").trim()}`,
+        width: 120,
+        height: 120,
+        correctLevel: QRCode.CorrectLevel.L
+      });
+      const canvas = tempDiv.querySelector("canvas");
+      const img = tempDiv.querySelector("img");
+      if (canvas) {
+        qrDataUrl = canvas.toDataURL("image/png");
+      } else if (img && img.src) {
+        qrDataUrl = img.src;
+      }
+    } catch (e) {}
+  }
+
   const janela = window.open("", "_blank");
 
   if (!janela) {
@@ -1985,65 +2028,109 @@ function imprimirEtiquetaBebedouro(item) {
       <title>Etiqueta Controle Tarefas CO</title>
       <style>
         @page {
-          size: 100mm 50mm;
+          size: 102mm 50mm;
           margin: 0;
         }
 
         * {
           box-sizing: border-box;
-          font-family: Arial, sans-serif;
+          font-family: Arial, Helvetica, sans-serif;
         }
 
         body {
           margin: 0;
-          padding: 2mm;
-          background: white;
+          padding: 0;
+          background: #fff;
         }
 
         .etiqueta {
-          width: 96mm;
+          width: 98mm;
           height: 46mm;
-          border: 1px solid black;
-          padding: 2mm;
+          margin: 2mm auto;
+          border: 1pt solid #000;
+          padding: 1.5mm 2mm 0 2mm;
           overflow: hidden;
+          display: flex;
+          flex-direction: column;
+          justify-content: space-between;
         }
 
-        h3 {
+        .titulo {
           text-align: center;
-          font-size: 13px;
-          margin: 0 0 5px;
-          border-bottom: 1px solid black;
+          font-size: 12pt;
+          font-weight: bold;
+          border-bottom: 1px solid #cbd5e1;
+          padding-bottom: 1mm;
+          margin: 0;
         }
 
-        p {
-          font-size: 10px;
-          margin: 3px 0;
+        .corpo {
+          flex: 1;
+          display: flex;
+          align-items: center;
+          justify-content: space-between;
+          padding: 1mm 0;
+        }
+
+        .info {
+          flex: 1;
+          padding-right: 2mm;
+          line-height: 1.25;
+        }
+
+        .info p {
+          font-size: 7.5pt;
+          margin: 0.4mm 0;
+        }
+
+        .qr-area {
+          width: 24mm;
+          min-width: 24mm;
+          display: flex;
+          align-items: center;
+          justify-content: center;
+          border-left: 1px solid #cbd5e1;
+          padding-left: 2mm;
+        }
+
+        .qr-area img {
+          width: 21mm;
+          height: 21mm;
+          display: block;
         }
 
         .rodape {
+          background: #1f497d;
+          color: #fff;
           text-align: center;
-          font-size: 9px;
+          font-size: 7pt;
           font-weight: bold;
-          border-top: 1px solid black;
-          margin-top: 5px;
-          padding-top: 3px;
+          padding: 1mm 2mm;
+          margin: 0 -2mm;
+          -webkit-print-color-adjust: exact;
+          print-color-adjust: exact;
         }
       </style>
     </head>
     <body>
       <div class="etiqueta">
-        <h3>CONTROLE DE TAREFAS CO</h3>
+        <div class="titulo">CONTROLE DE TAREFAS CO (ID: ${escaparHTML(item.id)})</div>
 
-        <p><b>ID:</b> ${escaparHTML(item.id)}</p>
-        <p><b>SETOR:</b> ${escaparHTML(item.setor)}</p>
-        <p><b>RESPONSÁVEL:</b> ${escaparHTML(item.responsavel)}</p>
-        <p><b>CONTROLE:</b> ${escaparHTML(item.tipoControle)}</p>
-        <p><b>DATA:</b> ${escaparHTML(formatarDataBR(item.data))}</p>
-        <p><b>PRÓXIMA:</b> ${escaparHTML(formatarDataBR(item.proximaData))}</p>
-        <p><b>STATUS:</b> ${escaparHTML(status)}</p>
+        <div class="corpo">
+          <div class="info">
+            <p><b>SETOR:</b> ${escaparHTML(item.setor)}</p>
+            <p><b>RESPONSÁVEL:</b> ${escaparHTML(item.responsavel)}</p>
+            <p><b>CONTROLE:</b> ${escaparHTML(item.tipoControle)}</p>
+            <p><b>DATA:</b> ${escaparHTML(formatarDataBR(item.data))} | <b>PRÓXIMA:</b> ${escaparHTML(formatarDataBR(item.proximaData))}</p>
+            <p><b>STATUS:</b> ${escaparHTML(status)}</p>
+          </div>
+          <div class="qr-area">
+            ${qrDataUrl ? `<img src="${qrDataUrl}" alt="QR Code" />` : ""}
+          </div>
+        </div>
 
         <div class="rodape">
-          CONFERIDO POR EMERSON
+          ★ CONFERIDO POR EMERSON ★
         </div>
       </div>
     </body>
@@ -2640,13 +2727,31 @@ function imprimirEtiquetaBebedouro(item) {
       className="search-box"
       placeholder="Pesquisar em qualquer coluna (ID, Setor, Responsável, Tipo de Controle, Data, Próxima Data, Status...)"
       value={pesquisaBebedouro}
-      onChange={(e) => setPesquisaBebedouro(e.target.value)}
+      onChange={(e) => {
+        const val = e.target.value;
+        setPesquisaBebedouro(val);
+        if (!val.trim()) setStatusLeitura("");
+      }}
     />
+    <button
+      type="button"
+      className="btn-cam"
+      onClick={() => {
+        setAviso("");
+        setCameraAtiva((prev) => !prev);
+      }}
+    >
+      {cameraAtiva ? "Fechar Câmera" : "Ler QR Code / Câmera"}
+    </button>
     {pesquisaBebedouro && (
       <button
         type="button"
         className="btn-clear"
-        onClick={() => setPesquisaBebedouro("")}
+        onClick={() => {
+          setPesquisaBebedouro("");
+          setStatusLeitura("");
+          setAviso("");
+        }}
       >
         Limpar
       </button>
@@ -2655,6 +2760,18 @@ function imprimirEtiquetaBebedouro(item) {
       Exibindo {bebedouroFiltrado.length} de {controleBebedouro.length}
     </span>
   </div>
+
+  {cameraAtiva && (
+    <div className="scanner-box">
+      <div className="scanner-header">
+        <strong>Aponte a câmera para o QR Code da etiqueta</strong>
+        <button type="button" className="btn-clear" onClick={() => setCameraAtiva(false)}>
+          Cancelar
+        </button>
+      </div>
+      <div id="qr-reader-bebedouro"></div>
+    </div>
+  )}
 
   <div
     style={{
@@ -2671,6 +2788,9 @@ function imprimirEtiquetaBebedouro(item) {
       + Nova Linha
     </button>
   </div>
+
+  {statusLeitura && <div className="msg-sucesso">{statusLeitura}</div>}
+  {aviso && <div className="msg-alerta">{aviso}</div>}
 
   <div className="table-wrap">
 
