@@ -467,7 +467,8 @@ const BEBEDOURO_INICIAL = [
     proximaData: calcularProximaDataBebedouro(
       hojeISO(),
       "LIMPEZA 3 MESES"
-    )
+    ),
+    observacao: ""
   }
 ];
 /* ===================================== */
@@ -554,16 +555,24 @@ const LOCAIS_TAREFAS_CO_INICIAL = [
 function calcularProximaDataBebedouro(data, tipoControle) {
   if (!data) return "";
 
+  // Tarefa concluída no mesmo dia
+  if (tipoControle === "TAREFA CONCLUÍDA NO DIA") {
+    return data;
+  }
+
   const dt = new Date(data + "T00:00:00");
 
+  // Limpeza a cada 1 mês
   if (tipoControle === "LIMPEZA 1 MES") {
     dt.setMonth(dt.getMonth() + 1);
   }
 
+  // Limpeza a cada 3 meses
   if (tipoControle === "LIMPEZA 3 MESES") {
     dt.setMonth(dt.getMonth() + 3);
   }
 
+  // Troca de filtro a cada 6 meses
   if (tipoControle === "TROCA DE FILTRO 6 MESES") {
     dt.setMonth(dt.getMonth() + 6);
   }
@@ -588,6 +597,22 @@ function obterStatusBebedouro(data) {
 
   return "EM DIA";
 }
+function obterStatusTarefaCO(item) {
+  if (!item.data) return "PENDENTE";
+  if (item.tipoControle === "TAREFA CONCLUÍDA NO DIA") return "CONCLUÍDA";
+  return obterStatusBebedouro(item.proximaData);
+}
+
+const PRIORIDADE_TAREFA_CO = { VENCIDO: 0, PENDENTE: 1, "PRÓXIMO": 2, "EM DIA": 3, "CONCLUÍDA": 4 };
+function compararTarefasCO(a, b) {
+  const sa = obterStatusTarefaCO(a), sb = obterStatusTarefaCO(b);
+  const prioridade = PRIORIDADE_TAREFA_CO[sa] - PRIORIDADE_TAREFA_CO[sb];
+  if (prioridade) return prioridade;
+  if (sa === "PENDENTE") return Number(a.id) - Number(b.id);
+  if (sa === "CONCLUÍDA") return String(b.data || "").localeCompare(String(a.data || "")) || Number(b.id) - Number(a.id);
+  return String(a.proximaData || "").localeCompare(String(b.proximaData || "")) || Number(a.id) - Number(b.id);
+}
+
     function temPatrimonioValido(pat) {
       const txt = String(pat || "").trim();
       if (!txt) return false;
@@ -736,8 +761,9 @@ function bebedouroParaDb(r) {
     setor: String(r.setor || ""),
     responsavel: String(r.responsavel || ""),
     tipo_controle: String(r.tipoControle || ""),
-    data: String(r.data || ""),
-    proxima_data: String(r.proximaData || ""),
+    data: r.data || null,
+    proxima_data: r.proximaData || null,
+    observacao: String(r.observacao || ""),
     updated_at: new Date().toISOString()
   };
 }
@@ -749,7 +775,8 @@ function dbParaBebedouro(row) {
     responsavel: row.responsavel || "Emerson Basilio",
     tipoControle: row.tipo_controle || "LIMPEZA 3 MESES",
     data: row.data || hojeISO(),
-    proximaData: row.proxima_data || ""
+    proximaData: row.proxima_data || "",
+    observacao: row.observacao || ""
   };
 }
 
@@ -1137,15 +1164,16 @@ setStatusLeitura(
         .map((row, index) => ({ row, index }))
         .filter(({ row }) => {
           if (!termoBebedouro) return true;
-          const statusTexto = obterStatusBebedouro(row.proximaData);
+          const statusTexto = obterStatusTarefaCO(row);
           const campos = [
             row.id, row.setor, row.responsavel, row.tipoControle,
             row.data, formatarDataBR(row.data),
             row.proximaData, formatarDataBR(row.proximaData),
-            statusTexto
+            row.observacao, statusTexto
           ];
           return campos.some((val) => String(val ?? "").toLowerCase().includes(termoBebedouro));
-        });
+        })
+        .sort((a, b) => compararTarefasCO(a.row, b.row));
 
       function aplicarBuscaESelecao(dadosQR, abaAlvo) {
         const { pat, rm, tarefa, setor, termoFiltro } = dadosQR;
@@ -1857,12 +1885,9 @@ function adicionarLinhaBebedouro() {
    setor: "Gerência",
    responsavel: "Emerson Basilio",
    tipoControle: "LIMPEZA 3 MESES",
-   data: hoje,
-   proximaData:
-    calcularProximaDataBebedouro(
-     hoje,
-     "LIMPEZA 3 MESES"
-    )
+   data: "",
+   proximaData: "",
+   observacao: ""
   };
 
   return [novaLinha, ...prev];
@@ -1887,7 +1912,7 @@ function adicionarLinhaBebedouro() {
 function enviarWhatsappBebedouro(item) {
   // const telefone = "5511999999999";
 
-  const status = obterStatusBebedouro(item.proximaData);
+  const status = obterStatusTarefaCO(item);
 
   const mensagem = `
 🧾 *CONTROLE DE TAREFAS CO*
@@ -1896,6 +1921,7 @@ function enviarWhatsappBebedouro(item) {
 *SETOR:* ${item.setor}
 *RESPONSÁVEL:* ${item.responsavel}
 *TIPO DE CONTROLE:* ${item.tipoControle}
+*OBSERVAÇÃO:* ${item.observacao || "Sem observação"}
 *DATA EXECUTADA:* ${formatarDataBR(item.data)}
 *PRÓXIMA MANUTENÇÃO:* ${formatarDataBR(item.proximaData)}
 *STATUS:* ${status}
@@ -1982,7 +2008,7 @@ function excluirLocalTarefaCO(id) {
 }
 
 function imprimirEtiquetaBebedouro(item) {
-  const status = obterStatusBebedouro(item.proximaData);
+  const status = obterStatusTarefaCO(item);
 
   const escaparHTML = (valor) =>
     String(valor ?? "").replace(/[&<>"']/g, (c) => ({
@@ -2099,6 +2125,14 @@ function imprimirEtiquetaBebedouro(item) {
             text-overflow: ellipsis;
           }
 
+        .info p.observacao {
+          white-space: normal;
+          overflow-wrap: anywhere;
+          line-height: 1.1;
+          max-height: 9mm;
+          overflow: hidden;
+        }
+
         .qr-area {
           width: 17mm;
           min-width: 17mm;
@@ -2137,8 +2171,13 @@ function imprimirEtiquetaBebedouro(item) {
           <div class="info">
             <p><b>SETOR:</b> ${escaparHTML(item.setor)}</p>
             <p><b>RESPONSÁVEL:</b> ${escaparHTML(item.responsavel)}</p>
-            <p><b>CONTROLE:</b> ${escaparHTML(item.tipoControle)}</p>
+            <p><b>CONTROLE:</b> ${escaparHTML(
+  item.tipoControle === "TROCA DE FILTRO 6 MESES"
+    ? "TROCA FILTRO (6M)"
+    : item.tipoControle
+)}</p>
             <p><b>DATA:</b> ${escaparHTML(formatarDataBR(item.data))} | <b>PRÓX.:</b> ${escaparHTML(formatarDataBR(item.proximaData))}</p>
+            <p class="observacao"><b>OBS.:</b> ${escaparHTML(item.observacao || "Sem observação")}</p>
             <p><b>STATUS:</b> ${escaparHTML(status)}</p>
           </div>
           <div class="qr-area">
@@ -2823,6 +2862,7 @@ function imprimirEtiquetaBebedouro(item) {
           <th>Tipo de Controle</th>
           <th>Data</th>
           <th>Próxima Data</th>
+          <th>Observação</th>
           <th>Status</th>
           <th>Ação</th>
 
@@ -2834,10 +2874,7 @@ function imprimirEtiquetaBebedouro(item) {
 
         {bebedouroFiltrado.map(({ row, index }) => {
 
-          const status =
-            obterStatusBebedouro(
-              row.proximaData
-            );
+          const status = obterStatusTarefaCO(row);
 
           return (
 
@@ -2913,6 +2950,11 @@ function imprimirEtiquetaBebedouro(item) {
                   <option value="TROCA DE FILTRO 6 MESES">
                     TROCA DE FILTRO 6 MESES
                   </option>
+
+                  <option value="TAREFA CONCLUÍDA NO DIA">
+                    TAREFA CONCLUÍDA NO DIA
+                  </option>
+
                 </select>
 
               </td>
@@ -2944,6 +2986,18 @@ function imprimirEtiquetaBebedouro(item) {
 
               </td>
 
+              <td style={{ minWidth: 220 }}>
+                <textarea
+                  aria-label="Observação da tarefa"
+                  value={row.observacao || ""}
+                  rows={2}
+                  maxLength={500}
+                  style={{ width: "100%", minWidth: 200, resize: "vertical", fontSize: 12 }}
+                  placeholder="Descreva o serviço realizado ou pendente"
+                  onChange={(e) => atualizarCampoBebedouro(index, "observacao", e.target.value)}
+                />
+              </td>
+
               <td>
 
                 {status === "EM DIA" &&
@@ -2954,6 +3008,8 @@ function imprimirEtiquetaBebedouro(item) {
 
                 {status === "VENCIDO" &&
                   "🔴 VENCIDO"}
+                {status === "PENDENTE" && "🔵 PENDENTE"}
+                {status === "CONCLUÍDA" && "✅ CONCLUÍDA"}
 
               </td>
 
