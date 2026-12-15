@@ -285,6 +285,28 @@
       background: #dcfce7; border: 1px solid #22c55e; color: #14532d; font-size: 13px; font-weight: bold;
     }
 
+    /* Controle Tarefas CO: colunas mais largas e rolagem horizontal no celular */
+    .tabela-tarefas-co {
+      min-width: 1540px;
+      table-layout: fixed;
+    }
+    .tabela-tarefas-co th:nth-child(1) { width: 55px; }
+    .tabela-tarefas-co th:nth-child(2) { width: 195px; }
+    .tabela-tarefas-co th:nth-child(3) { width: 120px; }
+    .tabela-tarefas-co th:nth-child(4) { width: 150px; }
+    .tabela-tarefas-co th:nth-child(5) { width: 200px; }
+    .tabela-tarefas-co th:nth-child(6) { width: 135px; }
+    .tabela-tarefas-co th:nth-child(7) { width: 135px; }
+    .tabela-tarefas-co th:nth-child(8) { width: 400px; }
+    .tabela-tarefas-co th:nth-child(9) { width: 150px; }
+    .tabela-tarefas-co td select,
+    .tabela-tarefas-co td input,
+    .tabela-tarefas-co td textarea {
+      min-width: 0;
+      width: 100%;
+    }
+    .tabela-tarefas-co td textarea { min-width: 0 !important; }
+
     @media (max-width: 768px) {
       .topbar { padding: 8px 10px; gap: 6px; }
       .topbar strong { width: 100%; font-size: 14px; }
@@ -2850,7 +2872,7 @@ function imprimirEtiquetaBebedouro(item) {
 
   <div className="table-wrap">
 
-    <table>
+    <table className="tabela-tarefas-co">
 
       <thead>
 
