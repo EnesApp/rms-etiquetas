@@ -2858,12 +2858,12 @@ function imprimirEtiquetaBebedouro(item) {
 
           <th>ID</th>
           <th>Setor</th>
+          <th>Status</th>
           <th>Responsável</th>
           <th>Tipo de Controle</th>
           <th>Data</th>
           <th>Próxima Data</th>
           <th>Observação</th>
-          <th>Status</th>
           <th>Ação</th>
 
         </tr>
@@ -2904,6 +2904,20 @@ function imprimirEtiquetaBebedouro(item) {
                     </option>
                   ))}
                 </select>
+              </td>
+              <td>
+
+                {status === "EM DIA" &&
+                  "✅ EM DIA"}
+
+                {status === "PRÓXIMO" &&
+                  "⚠ PRÓXIMO"}
+
+                {status === "VENCIDO" &&
+                  "🔴 VENCIDO"}
+                {status === "PENDENTE" && "🔵 PENDENTE"}
+                {status === "CONCLUÍDA" && "✅ CONCLUÍDA"}
+
               </td>
               <td>
 
@@ -3002,20 +3016,7 @@ function imprimirEtiquetaBebedouro(item) {
                 />
               </td>
 
-              <td>
 
-                {status === "EM DIA" &&
-                  "✅ EM DIA"}
-
-                {status === "PRÓXIMO" &&
-                  "⚠ PRÓXIMO"}
-
-                {status === "VENCIDO" &&
-                  "🔴 VENCIDO"}
-                {status === "PENDENTE" && "🔵 PENDENTE"}
-                {status === "CONCLUÍDA" && "✅ CONCLUÍDA"}
-
-              </td>
 
              <td className="col-acao" onClick={(e) => e.stopPropagation()}>
   <select
