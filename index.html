@@ -553,7 +553,7 @@ const LOCAIS_TAREFAS_CO_INICIAL = [
       return `${d.getFullYear()}-${mm}-${dd}`;
     }
 function calcularProximaDataBebedouro(data, tipoControle) {
-  if (!data) return "";
+  if (!data || tipoControle === "PENDENTE") return "";
 
   // Tarefa concluída no mesmo dia
   if (tipoControle === "TAREFA CONCLUÍDA NO DIA") {
@@ -598,7 +598,7 @@ function obterStatusBebedouro(data) {
   return "EM DIA";
 }
 function obterStatusTarefaCO(item) {
-  if (!item.data) return "PENDENTE";
+  if (item.tipoControle === "PENDENTE" || !item.data) return "PENDENTE";
   if (item.tipoControle === "TAREFA CONCLUÍDA NO DIA") return "CONCLUÍDA";
   return obterStatusBebedouro(item.proximaData);
 }
@@ -1884,8 +1884,8 @@ function adicionarLinhaBebedouro() {
    id: proximoId,
    setor: "Gerência",
    responsavel: "Emerson Basilio",
-   tipoControle: "LIMPEZA 3 MESES",
-   data: "",
+   tipoControle: "PENDENTE",
+   data: hoje,
    proximaData: "",
    observacao: ""
   };
@@ -2939,6 +2939,10 @@ function imprimirEtiquetaBebedouro(item) {
                     )
                   }
                 >
+                  <option value="PENDENTE">
+                    PENDENTE
+                  </option>
+
                   <option value="LIMPEZA 1 MES">
                     LIMPEZA 1 MES
                   </option>
