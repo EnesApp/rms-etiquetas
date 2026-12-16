@@ -168,6 +168,42 @@
   color: #fff !important;
   font-weight: bold;
 }
+
+/* Contorno por status na visão do gerente */
+tr.tarefa-vencido td {
+  background: #fef2f2 !important;
+  border-top: 2px solid #dc2626 !important;
+  border-bottom: 2px solid #dc2626 !important;
+}
+tr.tarefa-vencido td:first-child { border-left: 4px solid #dc2626 !important; }
+tr.tarefa-vencido td:last-child { border-right: 2px solid #dc2626 !important; }
+
+tr.tarefa-proximo td {
+  background: #fffbeb !important;
+  border-top: 2px solid #f59e0b !important;
+  border-bottom: 2px solid #f59e0b !important;
+}
+tr.tarefa-proximo td:first-child { border-left: 4px solid #f59e0b !important; }
+tr.tarefa-proximo td:last-child { border-right: 2px solid #f59e0b !important; }
+
+tr.tarefa-pendente td {
+  background: #eff6ff !important;
+  border-top: 2px solid #2563eb !important;
+  border-bottom: 2px solid #2563eb !important;
+}
+tr.tarefa-pendente td:first-child { border-left: 4px solid #2563eb !important; }
+tr.tarefa-pendente td:last-child { border-right: 2px solid #2563eb !important; }
+
+tr.tarefa-em-dia td,
+tr.tarefa-concluida td {
+  background: #f0fdf4 !important;
+  border-top: 2px solid #16a34a !important;
+  border-bottom: 2px solid #16a34a !important;
+}
+tr.tarefa-em-dia td:first-child,
+tr.tarefa-concluida td:first-child { border-left: 4px solid #16a34a !important; }
+tr.tarefa-em-dia td:last-child,
+tr.tarefa-concluida td:last-child { border-right: 2px solid #16a34a !important; }
     /* Modal Supabase */
     .modal-backdrop {
       position: fixed; inset: 0; background: rgba(15, 23, 42, 0.55);
@@ -420,7 +456,7 @@
 /* CONTROLE DE VERSÃO */
 /* ===================================== */
 /* ===================================== */
-const APP_VERSAO = "v15"; 
+const APP_VERSAO = "v14"; 
 
     // Configuração fixa do projeto EnesApp no Supabase
     const SUPABASE_PADRAO = {
@@ -2392,19 +2428,91 @@ function imprimirEtiquetaBebedouro(item) {
 }
 
       if (modoLink) {
+        const formatarStatusComIcone = (status) => {
+          if (status === "EM DIA") return "✅ EM DIA";
+          if (status === "PRÓXIMO") return "⚠ PRÓXIMO";
+          if (status === "VENCIDO") return "🔴 VENCIDO";
+          if (status === "PENDENTE") return "🔵 PENDENTE";
+          if (status === "CONCLUÍDA") return "✅ CONCLUÍDA";
+          return status;
+        };
+
+        const classeLinhaTarefa = (status) => {
+          if (status === "VENCIDO") return "tarefa-vencido";
+          if (status === "PRÓXIMO") return "tarefa-proximo";
+          if (status === "PENDENTE") return "tarefa-pendente";
+          if (status === "CONCLUÍDA") return "tarefa-concluida";
+          return "tarefa-em-dia";
+        };
+
+        const tarefasOrdenadas = Array.isArray(dadosLink?.tarefas)
+          ? [...dadosLink.tarefas].sort(compararTarefasCO)
+          : dadosLink?.tarefas;
+
         const secoes = [
-          ["Controle Tarefas CO", "ver_tarefas", ["id", "setor", "status", "responsavel", "tipoControle", "data", "proximaData", "observacao"], dadosLink?.tarefas],
+          ["Controle Tarefas CO", "ver_tarefas", ["id", "setor", "status", "responsavel", "tipoControle", "data", "proximaData", "observacao"], tarefasOrdenadas],
           ["Inventário TI", "ver_inventario", ["id", "patrimonio", "tipo", "modelo", "localEqp", "status", "data"], dadosLink?.inventario],
           ["RMS_OBRAS", "ver_rms", ["id", "patrimonio", "descricao", "qtd", "setor", "obra", "status", "rms"], dadosLink?.rms]
         ];
-        return <div><div className="topbar"><strong>ACOMPANHAMENTO DO GERENTE - SOMENTE LEITURA</strong></div>
-          <div className="container">{carregandoLink ? <div className="card">Validando link...</div> : erroLink ? <div className="msg-alerta">Acesso indisponível: {erroLink}</div> :
-            secoes.filter(([titulo, chave, campos, linhas]) => dadosLink?.permissoes?.[chave] === true && Array.isArray(linhas))
-              .map(([titulo, chave, campos, linhas]) => <div className="card" key={chave}><div className="banner">{titulo}</div>
-                <div className="table-wrap"><table><thead><tr>{campos.map(c => <th key={c}>{c}</th>)}</tr></thead><tbody>
-                  {linhas.map((r, i) => <tr key={r.id ?? i}>{campos.map(c => <td key={c} style={{ padding: 8, whiteSpace: c === "observacao" ? "normal" : "nowrap" }}>{c === "status" && chave === "ver_tarefas" ? obterStatusTarefaCO(r) : (c === "data" || c === "proximaData") ? formatarDataBR(r[c]) : String(r[c] ?? "")}</td>)}</tr>)}
-                </tbody></table></div></div>)}
-          </div></div>;
+
+        return (
+          <div>
+            <div className="topbar"><strong>ACOMPANHAMENTO DO GERENTE - SOMENTE LEITURA</strong></div>
+            <div className="container">
+              {carregandoLink ? (
+                <div className="card">Validando link...</div>
+              ) : erroLink ? (
+                <div className="msg-alerta">Acesso indisponível: {erroLink}</div>
+              ) : (
+                secoes
+                  .filter(([titulo, chave, campos, linhas]) => dadosLink?.permissoes?.[chave] === true && Array.isArray(linhas))
+                  .map(([titulo, chave, campos, linhas]) => (
+                    <div className="card" key={chave}>
+                      <div className="banner">{titulo}</div>
+                      <div className="table-wrap">
+                        <table>
+                          <thead>
+                            <tr>
+                              {campos.map((c) => (
+                                <th key={c}>
+                                  {({ tipoControle: "Tipo de Controle", proximaData: "Próxima Data", observacao: "Observação", localEqp: "Local EQP" })[c] || c}
+                                </th>
+                              ))}
+                            </tr>
+                          </thead>
+                          <tbody>
+                            {linhas.map((r, i) => {
+                              const statusTarefa = chave === "ver_tarefas" ? obterStatusTarefaCO(r) : "";
+                              return (
+                                <tr key={r.id ?? i} className={chave === "ver_tarefas" ? classeLinhaTarefa(statusTarefa) : ""}>
+                                  {campos.map((c) => (
+                                    <td
+                                      key={c}
+                                      style={{
+                                        padding: 8,
+                                        fontWeight: c === "status" && chave === "ver_tarefas" ? "bold" : "normal",
+                                        whiteSpace: c === "observacao" ? "normal" : "nowrap"
+                                      }}
+                                    >
+                                      {c === "status" && chave === "ver_tarefas"
+                                        ? formatarStatusComIcone(statusTarefa)
+                                        : c === "data" || c === "proximaData"
+                                        ? formatarDataBR(r[c])
+                                        : String(r[c] ?? "")}
+                                    </td>
+                                  ))}
+                                </tr>
+                              );
+                            })}
+                          </tbody>
+                        </table>
+                      </div>
+                    </div>
+                  ))
+              )}
+            </div>
+          </div>
+        );
       }
       if (carregandoLogin) return <div className="container"><div className="card">Verificando acesso...</div></div>;
       if (!usuario || !acesso) return (
