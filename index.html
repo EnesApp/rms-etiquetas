@@ -420,7 +420,7 @@
 /* CONTROLE DE VERSÃO */
 /* ===================================== */
 /* ===================================== */
-const APP_VERSAO = "v15"; 
+const APP_VERSAO = "v13"; 
 
     // Configuração fixa do projeto EnesApp no Supabase
     const SUPABASE_PADRAO = {
@@ -818,23 +818,6 @@ function dbParaLocalTarefa(row) {
 }
     function App() {
       const [aba, setAba] = useState("Inventário TI");
-      const [usuario, setUsuario] = useState(null);
-      const [acesso, setAcesso] = useState(null);
-      const [carregandoLogin, setCarregandoLogin] = useState(true);
-      const [emailLogin, setEmailLogin] = useState("");
-      const [senhaLogin, setSenhaLogin] = useState("");
-      const [erroLogin, setErroLogin] = useState("");
-      const [novaSenha, setNovaSenha] = useState("");
-      const [confirmarSenha, setConfirmarSenha] = useState("");
-      const [msgSenha, setMsgSenha] = useState("");
-      const [usuariosAcesso, setUsuariosAcesso] = useState([]);
-      const [linkGerente, setLinkGerente] = useState("");
-      const [permissoesLink, setPermissoesLink] = useState({ ver_tarefas: true, ver_inventario: false, ver_rms: false });
-      const [mensagemLink, setMensagemLink] = useState("");
-      const [modoLink] = useState(() => new URLSearchParams(window.location.hash.slice(1)).get("acesso") || "");
-      const [dadosLink, setDadosLink] = useState(null);
-      const [erroLink, setErroLink] = useState("");
-      const [carregandoLink, setCarregandoLink] = useState(!!new URLSearchParams(window.location.hash.slice(1)).get("acesso"));
       const [origemEtiqueta, setOrigemEtiqueta] = useState("INVENTARIO_TI");
 
       const [configSupa, setConfigSupa] = useState(carregarConfigSupabase);
@@ -900,7 +883,6 @@ const [locaisTarefasCO, setLocaisTarefasCO] = useState(() =>
 
       useEffect(() => {
         inventarioRef.current = inventario;
-        if (acesso?.papel === "gerente") return;
         try {
           localStorage.setItem("inventario_ti_itens_v1", JSON.stringify(inventario));
         } catch (e) {}
@@ -908,14 +890,12 @@ const [locaisTarefasCO, setLocaisTarefasCO] = useState(() =>
 
       useEffect(() => {
         itensRmsRef.current = itensRms;
-        if (acesso?.papel === "gerente") return;
         try {
           localStorage.setItem("rms_obras_itens_v1", JSON.stringify(itensRms));
         } catch (e) {}
       }, [itensRms]);
 
 useEffect(() => {
-  if (acesso?.papel === "gerente") return;
   try {
     localStorage.setItem(
       "controle_bebedouro_v1",
@@ -928,7 +908,6 @@ useEffect(() => {
 /* ===================================== */
 
 useEffect(() => {
-  if (acesso?.papel === "gerente") return;
   try {
     localStorage.setItem(
       "locais_tarefas_co_v1",
@@ -938,12 +917,11 @@ useEffect(() => {
 }, [locaisTarefasCO]);
 
 async function lerApenasDoSupabase(client) {
-        const vazio = Promise.resolve({ data: [], error: null });
         const [resInv, resRms, resBeb, resLocais] = await Promise.all([
-          podeVer("ver_inventario") ? client.from("inventario_ti").select("*").order("id", { ascending: false }) : vazio,
-          podeVer("ver_rms") ? client.from("rms_obras").select("*").order("id", { ascending: false }) : vazio,
-          podeVer("ver_tarefas") ? client.from("controle_bebedouro").select("*").order("id", { ascending: false }) : vazio,
-          admin ? client.from("locais_tarefas_co").select("*").order("id", { ascending: true }) : vazio
+          client.from("inventario_ti").select("*").order("id", { ascending: false }),
+          client.from("rms_obras").select("*").order("id", { ascending: false }),
+          client.from("controle_bebedouro").select("*").order("id", { ascending: false }),
+          client.from("locais_tarefas_co").select("*").order("id", { ascending: true })
         ]);
         if (resInv.error) throw resInv.error;
         if (resRms.error) throw resRms.error;
@@ -980,143 +958,18 @@ async function lerApenasDoSupabase(client) {
 
 
 
-      const admin = acesso?.papel === "admin";
-      const gerente = acesso?.papel === "gerente";
-      const podeVer = (nome) => admin || (gerente && acesso?.[nome] === true);
-
-      useEffect(() => {
-        if (modoLink) return;
-        if (!configSupa.url || !configSupa.anonKey || !window.supabase) {
-          setErroLogin("Configure a conexão Supabase para utilizar o login.");
-          setCarregandoLogin(false);
-          return;
-        }
-        const client = window.supabase.createClient(configSupa.url, configSupa.anonKey);
-        supabaseRef.current = client;
-        let ativo = true;
-        async function carregarAcesso(session) {
-          if (!ativo) return;
-          if (!session?.user) {
-            setUsuario(null); setAcesso(null); setCarregandoLogin(false);
-            return;
-          }
-          const { data, error } = await client.from("app_acessos")
-            .select("*").eq("user_id", session.user.id).maybeSingle();
-          if (!ativo) return;
-          if (data?.papel === "gerente") {
-            setInventario([]); setItensRms([]); setControleBebedouro([]); setLocaisTarefasCO([]);
-          }
-          setUsuario(session.user);
-          setAcesso(error ? null : data);
-          setCarregandoLogin(false);
-          if (error) setErroLogin("Erro ao consultar permissões: " + error.message);
-        }
-        client.auth.getSession().then(({ data }) => carregarAcesso(data.session));
-        const { data: authListener } = client.auth.onAuthStateChange((_event, session) => {
-          setTimeout(() => carregarAcesso(session), 0);
-        });
-        return () => { ativo = false; authListener.subscription.unsubscribe(); };
-      }, [configSupa.url, configSupa.anonKey, modoLink]);
-
-      // O link e validado exclusivamente no servidor. Sem backend, nenhum dado e exibido.
-      async function chamarFuncaoLink(operacao, corpo = {}) {
-        const urlBase = String(configSupa.url || "").replace(/\/$/, "");
-        const sessao = (await supabaseRef.current?.auth.getSession())?.data?.session;
-        const resposta = await fetch(urlBase + "/functions/v1/gerente-acesso", {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-            "apikey": configSupa.anonKey,
-            ...(sessao?.access_token ? { Authorization: "Bearer " + sessao.access_token } : {})
-          },
-          body: JSON.stringify({ operacao, ...corpo })
-        });
-        const json = await resposta.json().catch(() => ({}));
-        if (!resposta.ok) throw new Error(json.error || "Serviço de links indisponível (HTTP " + resposta.status + ").");
-        return json;
-      }
-      useEffect(() => {
-        if (!modoLink) return;
-        let ativo = true;
-        (async () => {
-          try {
-            const resposta = await chamarFuncaoLink("consultar", { token: modoLink });
-            if (ativo) setDadosLink(resposta);
-          } catch (err) { if (ativo) setErroLink(err.message); }
-          finally { if (ativo) setCarregandoLink(false); }
-        })();
-        return () => { ativo = false; };
-      }, [modoLink]);
-      async function gerarLinkGerente() {
-        setMensagemLink("");
-        try {
-          const dados = await chamarFuncaoLink("gerar", { permissoes: permissoesLink });
-          if (!dados.token) throw new Error("Servidor não retornou o token.");
-          const link = window.location.origin + window.location.pathname + "#acesso=" + encodeURIComponent(dados.token);
-          setLinkGerente(link); setMensagemLink("Link criado. Copie e envie ao gerente.");
-        } catch (err) { setMensagemLink("Não foi possível gerar: " + err.message); }
-      }
-      async function revogarLinkGerente() {
-        if (!window.confirm("Revogar o link atual do gerente?")) return;
-        try {
-          await chamarFuncaoLink("revogar");
-          setLinkGerente(""); setMensagemLink("Link revogado no servidor.");
-        } catch (err) { setMensagemLink("Não foi possível revogar: " + err.message); }
-      }
-
-      async function entrarSistema(e) {
-        e.preventDefault(); setErroLogin(""); setCarregandoLogin(true);
-        const client = supabaseRef.current;
-        if (!client) { setErroLogin("Supabase indisponível."); setCarregandoLogin(false); return; }
-        const { error } = await client.auth.signInWithPassword({ email: emailLogin.trim(), password: senhaLogin });
-        setSenhaLogin("");
-        if (error) { setErroLogin("Não foi possível entrar: " + error.message); setCarregandoLogin(false); }
-      }
-      async function sairSistema() {
-        await supabaseRef.current?.auth.signOut();
-        setUsuario(null); setAcesso(null); setAba("Inventário TI");
-      }
-      async function trocarSenha(e) {
-        e.preventDefault(); setMsgSenha("");
-        if (novaSenha.length < 12) { setMsgSenha("Use pelo menos 12 caracteres."); return; }
-        if (novaSenha !== confirmarSenha) { setMsgSenha("As senhas não coincidem."); return; }
-        const { error } = await supabaseRef.current.auth.updateUser({ password: novaSenha });
-        setMsgSenha(error ? error.message : "Senha atualizada com sucesso.");
-        setNovaSenha(""); setConfirmarSenha("");
-      }
-      async function carregarUsuariosAcesso() {
-        const { data, error } = await supabaseRef.current.from("app_acessos")
-          .select("user_id,email,papel,ver_inventario,ver_rms,ver_tarefas").order("email");
-        if (error) setAviso("Não foi possível carregar os acessos: " + error.message);
-        else setUsuariosAcesso(data || []);
-      }
-      async function alterarPermissao(userId, campo, valor) {
-        const { error } = await supabaseRef.current.from("app_acessos")
-          .update({ [campo]: valor }).eq("user_id", userId);
-        if (error) setAviso("Erro ao salvar permissão: " + error.message);
-        else await carregarUsuariosAcesso();
-      }
-      useEffect(() => { if (admin) carregarUsuariosAcesso(); }, [admin]);
-      useEffect(() => {
-        if (!gerente) return;
-        setInventario([]); setItensRms([]); setControleBebedouro([]); setLocaisTarefasCO([]);
-        for (const chave of ["inventario_ti_itens_v1", "rms_obras_itens_v1", "controle_bebedouro_v1", "locais_tarefas_co_v1"]) {
-          try { localStorage.removeItem(chave); } catch (e) {}
-        }
-      }, [gerente, usuario?.id]);
-
-
       // Inicializa cliente Supabase, semeia se vazio e escuta mudanças remotas
       useEffect(() => {
-        if (!usuario || !acesso || !supabaseRef.current) {
+        if (!configSupa.url || !configSupa.anonKey || typeof window.supabase === "undefined") {
           supabaseRef.current = null;
           setStatusNuvem("Local");
           return;
         }
         let canal = null;
         try {
-          const client = supabaseRef.current;
-          setStatusNuvem("Conectado");
+          const client = window.supabase.createClient(configSupa.url, configSupa.anonKey);
+          supabaseRef.current = client;
+          setStatusNuvem("Sincronizado");
 
           (async () => {
             try {
@@ -1126,7 +979,7 @@ async function lerApenasDoSupabase(client) {
  listaBeb
 } = await lerApenasDoSupabase(client);
               
-                            if (admin &&
+                            if (
   listaBeb.length === 0 &&
   controleBebedouro.length > 0
 ) {
@@ -1144,10 +997,10 @@ async function lerApenasDoSupabase(client) {
 
 }
 
-              if (admin && listaInv.length === 0 && inventarioRef.current.length > 0) {
+              if (listaInv.length === 0 && inventarioRef.current.length > 0) {
                 await client.from("inventario_ti").upsert(inventarioRef.current.map(invParaDb), { onConflict: "id" });
               }
-              if (admin && listaRms.length === 0 && itensRmsRef.current.length > 0) {
+              if (listaRms.length === 0 && itensRmsRef.current.length > 0) {
                 await client.from("rms_obras").upsert(itensRmsRef.current.map(rmsParaDb), { onConflict: "id" });
               }
 
@@ -1182,12 +1035,11 @@ async function lerApenasDoSupabase(client) {
             supabaseRef.current.removeChannel(canal);
           }
         };
-      }, [usuario?.id, acesso?.papel]);
+      }, [configSupa.url, configSupa.anonKey]);
 
       // Sincroniza: grava alterações atuais no Supabase e depois lê o estado atualizado do banco
       async function sincronizarComSupabase(clientOverride = null, mostrarMensagem = true) {
         const client = clientOverride || supabaseRef.current;
-        if (!admin) { if (mostrarMensagem) setAviso("Somente administrador pode sincronizar gravações."); return; }
         if (!client) {
           if (mostrarMensagem) setAviso("Configure a URL e a chave pública do Supabase em 'Config. Supabase'.");
           return;
@@ -1247,7 +1099,6 @@ setStatusLeitura(
       }
 
       async function salvarItemNoSupabase(tabela, payloadDb) {
-        if (!admin) return;
         const client = supabaseRef.current;
         if (!client) return;
         try {
@@ -1260,7 +1111,6 @@ setStatusLeitura(
       }
 
       async function excluirItemNoSupabase(tabela, id) {
-        if (!admin) return;
         const client = supabaseRef.current;
         if (!client) return;
         try {
@@ -1273,7 +1123,6 @@ setStatusLeitura(
       }
 
       async function enviarListaCompletaParaSupabase(tabela, listaDb) {
-        if (!admin) return;
         const client = supabaseRef.current;
         if (!client || !Array.isArray(listaDb) || listaDb.length === 0) return;
         try {
@@ -2390,58 +2239,9 @@ function imprimirEtiquetaBebedouro(item) {
   window.print();
 }
 
-      if (modoLink) {
-        const secoes = [
-          ["Controle Tarefas CO", "ver_tarefas", ["id", "setor", "status", "responsavel", "tipoControle", "data", "proximaData", "observacao"], dadosLink?.tarefas],
-          ["Inventário TI", "ver_inventario", ["id", "patrimonio", "tipo", "modelo", "localEqp", "status", "data"], dadosLink?.inventario],
-          ["RMS_OBRAS", "ver_rms", ["id", "patrimonio", "descricao", "qtd", "setor", "obra", "status", "rms"], dadosLink?.rms]
-        ];
-        return <div><div className="topbar"><strong>ACOMPANHAMENTO DO GERENTE - SOMENTE LEITURA</strong></div>
-          <div className="container">{carregandoLink ? <div className="card">Validando link...</div> : erroLink ? <div className="msg-alerta">Acesso indisponível: {erroLink}</div> :
-            secoes.filter(([titulo, chave, campos, linhas]) => dadosLink?.permissoes?.[chave] === true && Array.isArray(linhas))
-              .map(([titulo, chave, campos, linhas]) => <div className="card" key={chave}><div className="banner">{titulo}</div>
-                <div className="table-wrap"><table><thead><tr>{campos.map(c => <th key={c}>{c}</th>)}</tr></thead><tbody>
-                  {linhas.map((r, i) => <tr key={r.id ?? i}>{campos.map(c => <td key={c} style={{ padding: 8, whiteSpace: c === "observacao" ? "normal" : "nowrap" }}>{c === "status" && chave === "ver_tarefas" ? obterStatusTarefaCO(r) : (c === "data" || c === "proximaData") ? formatarDataBR(r[c]) : String(r[c] ?? "")}</td>)}</tr>)}
-                </tbody></table></div></div>)}
-          </div></div>;
-      }
-      if (carregandoLogin) return <div className="container"><div className="card">Verificando acesso...</div></div>;
-      if (!usuario || !acesso) return (
-        <div className="container"><div className="card" style={{ maxWidth: 440, margin: "45px auto" }}>
-          <div className="banner">ACESSO AO SISTEMA</div>
-          <form onSubmit={entrarSistema} style={{ display: "grid", gap: 12, marginTop: 18 }}>
-            <label>E-mail<input type="email" required autoComplete="username" value={emailLogin} onChange={e => setEmailLogin(e.target.value)} style={{ width: "100%", padding: 10 }} /></label>
-            <label>Senha<input type="password" required autoComplete="current-password" value={senhaLogin} onChange={e => setSenhaLogin(e.target.value)} style={{ width: "100%", padding: 10 }} /></label>
-            <button className="btn-add" type="submit">Entrar</button>
-            {erroLogin && <div className="msg-alerta">{erroLogin}</div>}
-            {usuario && !acesso && <p>Conta sem permissão cadastrada. Solicite acesso ao administrador.</p>}
-          </form>
-        </div></div>
-      );
-      if (gerente) {
-        const secoes = [
-          ["Inventário TI", "ver_inventario", inventario, ["id", "patrimonio", "tipo", "modelo", "localEqp", "status", "data"]],
-          ["RMS_OBRAS", "ver_rms", itensRms, ["id", "patrimonio", "descricao", "qtd", "setor", "obra", "status", "rms"]],
-          ["Controle Tarefas CO", "ver_tarefas", [...controleBebedouro].sort(compararTarefasCO), ["id", "setor", "statusCO", "responsavel", "tipoControle", "data", "proximaData", "observacao"]]
-        ].filter(x => podeVer(x[1]));
-        return <div>
-          <div className="topbar"><strong>ACOMPANHAMENTO - SOMENTE LEITURA</strong><span>{usuario.email}</span><button onClick={sairSistema}>Sair</button></div>
-          <div className="container">
-            {secoes.length === 0 && <div className="card">Nenhuma tabela liberada pelo administrador.</div>}
-            {secoes.map(([titulo, chave, linhas, campos]) => <div className="card" key={chave}>
-              <div className="banner">{titulo}</div>
-              <div className="table-wrap"><table><thead><tr>{campos.map(c => <th key={c}>{({ statusCO: "Status", tipoControle: "Tipo de Controle", proximaData: "Próxima Data", observacao: "Observação" })[c] || c}</th>)}</tr></thead>
-              <tbody>{linhas.map(r => <tr key={r.id}>{campos.map(c => <td key={c} style={{ padding: 8, whiteSpace: c === "observacao" ? "normal" : "nowrap" }}>{c === "statusCO" ? obterStatusTarefaCO(r) : (c === "data" || c === "proximaData") ? formatarDataBR(r[c]) : String(r[c] ?? "")}</td>)}</tr>)}</tbody></table></div>
-            </div>)}
-          </div>
-        </div>;
-      }
-
       return (
         <div>
           <div className="topbar">
-            <button onClick={sairSistema}>Sair</button>
-            <button className={aba === "Acessos" ? "active" : ""} onClick={() => setAba("Acessos")}>🔐 Acessos / Senha</button>
             <strong>
   INVENTÁRIO TI & RMS OBRAS {APP_VERSAO}
 </strong>
@@ -2551,34 +2351,6 @@ function imprimirEtiquetaBebedouro(item) {
           )}
 
           <div className="container">
-            {aba === "Acessos" && <div className="card">
-              <div className="banner">GERENCIAMENTO DE ACESSOS</div>
-              <p>As contas são criadas no Supabase Authentication. Aqui você escolhe quais tabelas cada gerente pode consultar.</p>
-              <div className="table-wrap"><table><thead><tr><th>Usuário</th><th>Papel</th><th>Inventário TI</th><th>RMS_OBRAS</th><th>Controle Tarefas CO</th></tr></thead>
-              <tbody>{usuariosAcesso.map(u => <tr key={u.user_id}><td>{u.email}</td><td>{u.papel}</td>{["ver_inventario","ver_rms","ver_tarefas"].map(c => <td key={c}><input type="checkbox" disabled={u.papel === "admin"} checked={u.papel === "admin" || !!u[c]} onChange={e => alterarPermissao(u.user_id,c,e.target.checked)} /></td>)}</tr>)}</tbody></table></div>
-              <button className="btn-cam" onClick={carregarUsuariosAcesso}>Atualizar lista</button>
-              <div className="config-box"><strong>🔗 Link fixo do gerente (sem senha)</strong>
-                <p>O link será criado e validado pela função segura do Supabase. Quem possuir o link poderá consultar as tabelas liberadas até sua revogação.</p>
-                <div style={{ display: "flex", gap: 14, flexWrap: "wrap", margin: "12px 0" }}>
-                  {[ ["ver_tarefas", "Controle Tarefas CO"], ["ver_inventario", "Inventário TI"], ["ver_rms", "RMS_OBRAS"] ].map(([campo, rotulo]) =>
-                    <label key={campo}><input type="checkbox" checked={!!permissoesLink[campo]} onChange={e => setPermissoesLink(p => ({ ...p, [campo]: e.target.checked }))} /> {rotulo}</label>)}
-                </div>
-                <div className="config-actions">
-                  <button type="button" className="btn-add" onClick={gerarLinkGerente}>Gerar / atualizar link</button>
-                  <button type="button" className="btn-reset" onClick={revogarLinkGerente}>Revogar link</button>
-                </div>
-                {linkGerente && <div style={{ marginTop: 10 }}><label>Link do gerente</label><input readOnly value={linkGerente} style={{ width: "100%", padding: 9 }} onFocus={e => e.target.select()} />
-                  <button className="btn-cam" type="button" onClick={async () => { try { await navigator.clipboard.writeText(linkGerente); setMensagemLink("Link copiado."); } catch { setMensagemLink("Selecione e copie o link manualmente."); } }}>Copiar link</button></div>}
-                <p role="status">{mensagemLink}</p>
-              </div>
-              <div className="config-box"><strong>Trocar minha senha de administrador</strong>
-                <form onSubmit={trocarSenha} style={{ display: "flex", gap: 10, flexWrap: "wrap", marginTop: 10 }}>
-                  <input type="password" autoComplete="new-password" placeholder="Nova senha (mínimo 12 caracteres)" value={novaSenha} onChange={e => setNovaSenha(e.target.value)} required />
-                  <input type="password" autoComplete="new-password" placeholder="Confirmar nova senha" value={confirmarSenha} onChange={e => setConfirmarSenha(e.target.value)} required />
-                  <button className="btn-add" type="submit">Alterar senha</button>
-                </form><p role="status">{msgSenha}</p>
-              </div>{aviso && <div className="msg-alerta">{aviso}</div>}
-            </div>}
             {aba === "Config" && (
               <div className="card">
                 <div className="banner">CONFIGURAÇÕES E SINCRONIZAÇÃO</div>
