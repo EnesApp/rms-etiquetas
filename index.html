@@ -456,7 +456,7 @@ tr.tarefa-concluida td:last-child { border-right: 2px solid #16a34a !important; 
 /* CONTROLE DE VERSÃO */
 /* ===================================== */
 /* ===================================== */
-const APP_VERSAO = "v15"; 
+const APP_VERSAO = "v14"; 
 
     // Configuração fixa do projeto EnesApp no Supabase
     const SUPABASE_PADRAO = {
@@ -1076,14 +1076,25 @@ async function lerApenasDoSupabase(client, papelAtual = acesso?.papel) {
       useEffect(() => {
         if (!modoLink) return;
         let ativo = true;
-        (async () => {
+        async function atualizarDadosLink(silencioso = false) {
           try {
             const resposta = await chamarFuncaoLink("consultar", { token: modoLink });
-            if (ativo) setDadosLink(resposta);
-          } catch (err) { if (ativo) setErroLink(err.message); }
-          finally { if (ativo) setCarregandoLink(false); }
-        })();
-        return () => { ativo = false; };
+            if (ativo) {
+              setDadosLink(resposta);
+              setErroLink("");
+            }
+          } catch (err) {
+            if (ativo && !silencioso) setErroLink(err.message);
+          } finally {
+            if (ativo && !silencioso) setCarregandoLink(false);
+          }
+        }
+        atualizarDadosLink(false);
+        const timer = setInterval(() => atualizarDadosLink(true), 10000);
+        return () => {
+          ativo = false;
+          clearInterval(timer);
+        };
       }, [modoLink]);
       async function gerarLinkGerente() {
         setMensagemLink("");
