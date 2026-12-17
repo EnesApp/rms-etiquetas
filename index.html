@@ -664,10 +664,19 @@ function obterStatusTarefaCO(item) {
 }
 
 const PRIORIDADE_TAREFA_CO = { VENCIDO: 0, PENDENTE: 1, "PRÓXIMO": 2, "EM DIA": 3, "CONCLUÍDA": 4 };
+function rotuloExecucaoTarefaCO(item) {
+  const status = obterStatusTarefaCO(item);
+  if (status === "EM DIA" || status === "CONCLUÍDA") return "✅ CONCLUÍDO";
+  return item.emAndamento === true ? "🟢 EXECUTANDO" : "⚪ INATIVO";
+}
 function compararTarefasCO(a, b) {
   const sa = obterStatusTarefaCO(a), sb = obterStatusTarefaCO(b);
   const prioridade = PRIORIDADE_TAREFA_CO[sa] - PRIORIDADE_TAREFA_CO[sb];
   if (prioridade) return prioridade;
+  if (["VENCIDO", "PENDENTE", "PRÓXIMO"].includes(sa)) {
+    const execucao = Number(b.emAndamento === true) - Number(a.emAndamento === true);
+    if (execucao) return execucao;
+  }
   if (sa === "PENDENTE") return Number(a.id) - Number(b.id);
   if (sa === "CONCLUÍDA") return String(b.data || "").localeCompare(String(a.data || "")) || Number(b.id) - Number(a.id);
   return String(a.proximaData || "").localeCompare(String(b.proximaData || "")) || Number(a.id) - Number(b.id);
@@ -2008,6 +2017,10 @@ function atualizarCampoBebedouro(
     copia[index].tipoControle
    );
 
+  if (["data", "tipoControle"].includes(campo) &&
+      ["EM DIA", "CONCLUÍDA"].includes(obterStatusTarefaCO(copia[index]))) {
+    copia[index].emAndamento = false;
+  }
   itemAtualizado = copia[index];
 
   return copia;
@@ -2513,7 +2526,7 @@ function imprimirEtiquetaBebedouro(item) {
                                       {c === "status" && chave === "ver_tarefas"
                                         ? formatarStatusComIcone(statusTarefa)
                                         : c === "emAndamento" && chave === "ver_tarefas"
-                                        ? (r.emAndamento === true ? "🟢 EM ANDAMENTO" : "⚪ NÃO INICIADA")
+                                        ? rotuloExecucaoTarefaCO(r)
                                         : c === "data" || c === "proximaData"
                                         ? formatarDataBR(r[c])
                                         : String(r[c] ?? "")}
@@ -2558,7 +2571,7 @@ function imprimirEtiquetaBebedouro(item) {
             {secoes.map(([titulo, chave, linhas, campos]) => <div className="card" key={chave}>
               <div className="banner">{titulo}</div>
               <div className="table-wrap"><table><thead><tr>{campos.map(c => <th key={c}>{({ statusCO: "Status", tipoControle: "Tipo de Controle", proximaData: "Próxima Data", observacao: "Observação", emAndamento: "Execução" })[c] || c}</th>)}</tr></thead>
-              <tbody>{linhas.map(r => <tr key={r.id}>{campos.map(c => <td key={c} style={{ padding: 8, whiteSpace: c === "observacao" ? "normal" : "nowrap" }}>{c === "statusCO" ? obterStatusTarefaCO(r) : c === "emAndamento" ? (r.emAndamento === true ? "🟢 EM ANDAMENTO" : "⚪ NÃO INICIADA") : (c === "data" || c === "proximaData") ? formatarDataBR(r[c]) : String(r[c] ?? "")}</td>)}</tr>)}</tbody></table></div>
+              <tbody>{linhas.map(r => <tr key={r.id}>{campos.map(c => <td key={c} style={{ padding: 8, whiteSpace: c === "observacao" ? "normal" : "nowrap" }}>{c === "statusCO" ? obterStatusTarefaCO(r) : c === "emAndamento" ? rotuloExecucaoTarefaCO(r) : (c === "data" || c === "proximaData") ? formatarDataBR(r[c]) : String(r[c] ?? "")}</td>)}</tr>)}</tbody></table></div>
             </div>)}
           </div>
         </div>;
@@ -3300,12 +3313,14 @@ function imprimirEtiquetaBebedouro(item) {
               <td>
                 <select
                   aria-label={`Execução da tarefa ${row.id}`}
-                  value={row.emAndamento === true ? "andamento" : "nao_iniciada"}
-                  onChange={(e) => atualizarCampoBebedouro(index, "emAndamento", e.target.value === "andamento")}
-                  style={{ fontWeight: "bold", color: row.emAndamento === true ? "#166534" : "#475569" }}
+                  value={["EM DIA", "CONCLUÍDA"].includes(status) ? "concluido" : (row.emAndamento === true ? "executando" : "inativo")}
+                  disabled={["EM DIA", "CONCLUÍDA"].includes(status)}
+                  onChange={(e) => atualizarCampoBebedouro(index, "emAndamento", e.target.value === "executando")}
+                  style={{ fontWeight: "bold", color: ["EM DIA", "CONCLUÍDA"].includes(status) || row.emAndamento === true ? "#166534" : "#475569" }}
                 >
-                  <option value="nao_iniciada">⚪ NÃO INICIADA</option>
-                  <option value="andamento">🟢 EM ANDAMENTO</option>
+                  <option value="inativo">⚪ INATIVO</option>
+                  <option value="executando">🟢 EXECUTANDO</option>
+                  <option value="concluido">✅ CONCLUÍDO</option>
                 </select>
               </td>
               <td>
