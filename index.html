@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Inventário TI & RMS OBRAS</title>
+  <title>CONTROLE DE TAREFAS CENTRO OPERAÇÕES EMERSON</title>
   <link
     rel="icon"
     type="image/svg+xml"
@@ -323,18 +323,19 @@ tr.tarefa-concluida td:last-child { border-right: 2px solid #16a34a !important; 
 
     /* Controle Tarefas CO: colunas mais largas e rolagem horizontal no celular */
     .tabela-tarefas-co {
-      min-width: 1540px;
+      min-width: 1700px;
       table-layout: fixed;
     }
     .tabela-tarefas-co th:nth-child(1) { width: 55px; }
     .tabela-tarefas-co th:nth-child(2) { width: 195px; }
     .tabela-tarefas-co th:nth-child(3) { width: 120px; }
-    .tabela-tarefas-co th:nth-child(4) { width: 150px; }
-    .tabela-tarefas-co th:nth-child(5) { width: 200px; }
-    .tabela-tarefas-co th:nth-child(6) { width: 135px; }
+    .tabela-tarefas-co th:nth-child(4) { width: 155px; }
+    .tabela-tarefas-co th:nth-child(5) { width: 150px; }
+    .tabela-tarefas-co th:nth-child(6) { width: 200px; }
     .tabela-tarefas-co th:nth-child(7) { width: 135px; }
-    .tabela-tarefas-co th:nth-child(8) { width: 400px; }
-    .tabela-tarefas-co th:nth-child(9) { width: 150px; }
+    .tabela-tarefas-co th:nth-child(8) { width: 135px; }
+    .tabela-tarefas-co th:nth-child(9) { width: 400px; }
+    .tabela-tarefas-co th:nth-child(10) { width: 150px; }
     .tabela-tarefas-co td select,
     .tabela-tarefas-co td input,
     .tabela-tarefas-co td textarea {
@@ -456,7 +457,7 @@ tr.tarefa-concluida td:last-child { border-right: 2px solid #16a34a !important; 
 /* CONTROLE DE VERSÃO */
 /* ===================================== */
 /* ===================================== */
-const APP_VERSAO = "v16"; 
+const APP_VERSAO = "v17"; 
 
     // Configuração fixa do projeto EnesApp no Supabase
     const SUPABASE_PADRAO = {
@@ -526,7 +527,8 @@ const BEBEDOURO_INICIAL = [
       hojeISO(),
       "LIMPEZA 3 MESES"
     ),
-    observacao: ""
+    observacao: "",
+    emAndamento: false
   }
 ];
 /* ===================================== */
@@ -822,6 +824,7 @@ function bebedouroParaDb(r) {
     data: r.data || null,
     proxima_data: r.proximaData || null,
     observacao: String(r.observacao || ""),
+    em_andamento: r.emAndamento === true,
     updated_at: new Date().toISOString()
   };
 }
@@ -834,7 +837,8 @@ function dbParaBebedouro(row) {
     tipoControle: row.tipo_controle || "LIMPEZA 3 MESES",
     data: row.data || hojeISO(),
     proximaData: row.proxima_data || "",
-    observacao: row.observacao || ""
+    observacao: row.observacao || "",
+    emAndamento: row.em_andamento === true
   };
 }
 
@@ -2108,7 +2112,8 @@ function adicionarLinhaBebedouro() {
    tipoControle: "PENDENTE",
    data: hoje,
    proximaData: "",
-   observacao: ""
+   observacao: "",
+   emAndamento: false
   };
 
   return [novaLinha, ...prev];
@@ -2461,14 +2466,14 @@ function imprimirEtiquetaBebedouro(item) {
           : dadosLink?.tarefas;
 
         const secoes = [
-          ["Controle Tarefas CO", "ver_tarefas", ["id", "setor", "status", "responsavel", "tipoControle", "data", "proximaData", "observacao"], tarefasOrdenadas],
+          ["Controle Tarefas CO", "ver_tarefas", ["id", "setor", "status", "emAndamento", "responsavel", "tipoControle", "data", "proximaData", "observacao"], tarefasOrdenadas],
           ["Inventário TI", "ver_inventario", ["id", "patrimonio", "tipo", "modelo", "localEqp", "status", "data"], dadosLink?.inventario],
           ["RMS_OBRAS", "ver_rms", ["id", "patrimonio", "descricao", "qtd", "setor", "obra", "status", "rms"], dadosLink?.rms]
         ];
 
         return (
           <div>
-            <div className="topbar"><strong>ACOMPANHAMENTO DO GERENTE - SOMENTE LEITURA</strong></div>
+            <div className="topbar"><strong>CONTROLE DE TAREFAS CENTRO OPERAÇÕES EMERSON | GERENTE - SOMENTE LEITURA</strong></div>
             <div className="container">
               {carregandoLink ? (
                 <div className="card">Validando link...</div>
@@ -2486,7 +2491,7 @@ function imprimirEtiquetaBebedouro(item) {
                             <tr>
                               {campos.map((c) => (
                                 <th key={c}>
-                                  {({ tipoControle: "Tipo de Controle", proximaData: "Próxima Data", observacao: "Observação", localEqp: "Local EQP" })[c] || c}
+                                  {({ tipoControle: "Tipo de Controle", proximaData: "Próxima Data", observacao: "Observação", localEqp: "Local EQP", emAndamento: "Execução" })[c] || c}
                                 </th>
                               ))}
                             </tr>
@@ -2507,6 +2512,8 @@ function imprimirEtiquetaBebedouro(item) {
                                     >
                                       {c === "status" && chave === "ver_tarefas"
                                         ? formatarStatusComIcone(statusTarefa)
+                                        : c === "emAndamento" && chave === "ver_tarefas"
+                                        ? (r.emAndamento === true ? "🟢 EM ANDAMENTO" : "⚪ NÃO INICIADA")
                                         : c === "data" || c === "proximaData"
                                         ? formatarDataBR(r[c])
                                         : String(r[c] ?? "")}
@@ -2542,16 +2549,16 @@ function imprimirEtiquetaBebedouro(item) {
         const secoes = [
           ["Inventário TI", "ver_inventario", inventario, ["id", "patrimonio", "tipo", "modelo", "localEqp", "status", "data"]],
           ["RMS_OBRAS", "ver_rms", itensRms, ["id", "patrimonio", "descricao", "qtd", "setor", "obra", "status", "rms"]],
-          ["Controle Tarefas CO", "ver_tarefas", [...controleBebedouro].sort(compararTarefasCO), ["id", "setor", "statusCO", "responsavel", "tipoControle", "data", "proximaData", "observacao"]]
+          ["Controle Tarefas CO", "ver_tarefas", [...controleBebedouro].sort(compararTarefasCO), ["id", "setor", "statusCO", "emAndamento", "responsavel", "tipoControle", "data", "proximaData", "observacao"]]
         ].filter(x => podeVer(x[1]));
         return <div>
-          <div className="topbar"><strong>ACOMPANHAMENTO - SOMENTE LEITURA</strong><span>{usuario.email}</span><button onClick={sairSistema}>Sair</button></div>
+          <div className="topbar"><strong>CONTROLE DE TAREFAS CENTRO OPERAÇÕES EMERSON | SOMENTE LEITURA</strong><span>{usuario.email}</span><button onClick={sairSistema}>Sair</button></div>
           <div className="container">
             {secoes.length === 0 && <div className="card">Nenhuma tabela liberada pelo administrador.</div>}
             {secoes.map(([titulo, chave, linhas, campos]) => <div className="card" key={chave}>
               <div className="banner">{titulo}</div>
-              <div className="table-wrap"><table><thead><tr>{campos.map(c => <th key={c}>{({ statusCO: "Status", tipoControle: "Tipo de Controle", proximaData: "Próxima Data", observacao: "Observação" })[c] || c}</th>)}</tr></thead>
-              <tbody>{linhas.map(r => <tr key={r.id}>{campos.map(c => <td key={c} style={{ padding: 8, whiteSpace: c === "observacao" ? "normal" : "nowrap" }}>{c === "statusCO" ? obterStatusTarefaCO(r) : (c === "data" || c === "proximaData") ? formatarDataBR(r[c]) : String(r[c] ?? "")}</td>)}</tr>)}</tbody></table></div>
+              <div className="table-wrap"><table><thead><tr>{campos.map(c => <th key={c}>{({ statusCO: "Status", tipoControle: "Tipo de Controle", proximaData: "Próxima Data", observacao: "Observação", emAndamento: "Execução" })[c] || c}</th>)}</tr></thead>
+              <tbody>{linhas.map(r => <tr key={r.id}>{campos.map(c => <td key={c} style={{ padding: 8, whiteSpace: c === "observacao" ? "normal" : "nowrap" }}>{c === "statusCO" ? obterStatusTarefaCO(r) : c === "emAndamento" ? (r.emAndamento === true ? "🟢 EM ANDAMENTO" : "⚪ NÃO INICIADA") : (c === "data" || c === "proximaData") ? formatarDataBR(r[c]) : String(r[c] ?? "")}</td>)}</tr>)}</tbody></table></div>
             </div>)}
           </div>
         </div>;
@@ -2563,7 +2570,7 @@ function imprimirEtiquetaBebedouro(item) {
             <button onClick={sairSistema}>Sair</button>
             <button className={aba === "Acessos" ? "active" : ""} onClick={() => setAba("Acessos")}>🔐 Acessos / Senha</button>
             <strong>
-  INVENTÁRIO TI & RMS OBRAS {APP_VERSAO}
+  CONTROLE DE TAREFAS CENTRO OPERAÇÕES EMERSON {APP_VERSAO}
 </strong>
             <button
               className={aba === "Inventário TI" ? "active" : ""}
@@ -3229,6 +3236,7 @@ function imprimirEtiquetaBebedouro(item) {
           <th>ID</th>
           <th>Setor</th>
           <th>Status</th>
+          <th>Execução</th>
           <th>Responsável</th>
           <th>Tipo de Controle</th>
           <th>Data</th>
@@ -3288,6 +3296,17 @@ function imprimirEtiquetaBebedouro(item) {
                 {status === "PENDENTE" && "🔵 PENDENTE"}
                 {status === "CONCLUÍDA" && "✅ CONCLUÍDA"}
 
+              </td>
+              <td>
+                <select
+                  aria-label={`Execução da tarefa ${row.id}`}
+                  value={row.emAndamento === true ? "andamento" : "nao_iniciada"}
+                  onChange={(e) => atualizarCampoBebedouro(index, "emAndamento", e.target.value === "andamento")}
+                  style={{ fontWeight: "bold", color: row.emAndamento === true ? "#166534" : "#475569" }}
+                >
+                  <option value="nao_iniciada">⚪ NÃO INICIADA</option>
+                  <option value="andamento">🟢 EM ANDAMENTO</option>
+                </select>
               </td>
               <td>
 
